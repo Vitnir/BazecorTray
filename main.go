@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"runtime"
 	"sync"
 	"time"
 
@@ -91,6 +92,13 @@ func (c *MemoryCache) Set(cmd string, result string) {
 }
 
 func detectSerialPort() (string, error) {
+	preferredPort := "/dev/ttyACM0"
+	if runtime.GOOS == "linux" || runtime.GOOS == "darwin" {
+		if _, err := os.Stat(preferredPort); err == nil {
+			return preferredPort, nil
+		}
+	}
+
 	ports, err := serial.GetPortsList()
 	if err != nil {
 		return "", fmt.Errorf("failed to get serial ports: %v", err)
