@@ -12,6 +12,13 @@ import (
 
 	"github.com/getlantern/systray"
 	"go.bug.st/serial"
+	"go.bug.st/serial/enumerator"
+
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/app"
+	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/dialog"
+	"fyne.io/fyne/v2/widget"
 )
 
 //go:embed icon.png
@@ -53,13 +60,68 @@ func saveConfig(cfg config) error {
 	return os.WriteFile(configFile, data, 0o600)
 }
 
-// detectSerialPort returns a saved port from config.
-func detectSerialPort() (string, error) {
+// runSetupWizard displays a Fyne window to select a serial port and saves to config.
+func runSetupWizard() (string, error) {
+	a := app.New()
+	w := a.NewWindow("Bazecor Setup Wizard")
+	w.Resize(fyne.NewSize(400, 200))
+
+	// Get available ports
+	portInfos, err := enumerator.GetDetailedPortsList()
+	if err != nil || len(portInfos) == 0 {
+		dialog.ShowError(fmt.Errorf("no serial ports found"), w)
+		w.ShowAndRun()
+		return "", fmt.Errorf("no serial ports available")
+	}
+
+	// Prepare options
+	options := make([]string, len(portInfos))
+	for i, p := range portInfos {
+		label := p.Name
+		if p.IsUSB {
+			label = fmt.Sprintf("%s (VID:PID %s:%s, %s)", p.Name, p.VID, p.PID, p.Product)
+		}
+		options[i] = label
+	}
+	selectEntry := widget.NewSelect(options, nil)
+	selectEntry.PlaceHolder = "Select serial port"
+
+	saveButton := widget.NewButton("Save", func() {
+		choice := selectEntry.Selected
+		if choice == "" {
+			dialog.ShowInformation("Error", "Please select a port", w)
+			return
+		}
+		// Extract port name before any space
+		portName := strings.Fields(choice)[0]
+		_ = saveConfig(config{Port: portName})
+		w.Close()
+	})
+
+	content := container.NewVBox(
+		widget.NewLabel("Choose the serial port for Raise Keyboard:"),
+		selectEntry,
+		saveButton,
+	)
+	w.SetContent(content)
+	w.ShowAndRun()
+
+	// Reload config
 	cfg, err := loadConfig()
 	if err != nil || cfg.Port == "" {
-		return "", fmt.Errorf("no configured serial port; please set bazecor-cli-config.json")
+		return "", fmt.Errorf("no port configured after wizard")
 	}
 	return cfg.Port, nil
+}
+
+// detectSerialPort returns a saved port or runs the setup wizard.
+func detectSerialPort() (string, error) {
+	cfg, err := loadConfig()
+	if err == nil && cfg.Port != "" {
+		return cfg.Port, nil
+	}
+	// Run GUI wizard
+	return runSetupWizard()
 }
 
 // sendSerialCommand writes cmdStr to portName and reads until a single ".".
@@ -69,10 +131,14 @@ func sendSerialCommand(portName, cmdStr string) (string, error) {
 		return "", fmt.Errorf("cannot open port %s: %w", portName, err)
 	}
 	defer port.Close()
+
 	if _, err := port.Write([]byte(cmdStr + "\n")); err != nil {
 		return "", fmt.Errorf("write error (%s): %w", cmdStr, err)
 	}
+
+	// Give device time to respond.
 	time.Sleep(100 * time.Millisecond)
+
 	scanner := bufio.NewScanner(port)
 	var respBuilder strings.Builder
 	for scanner.Scan() {
@@ -96,12 +162,10 @@ func sendCommand(portName, cmdStr string) {
 		if err == nil {
 			if resp != "" {
 				fmt.Printf("%s Response:\n%s\n", cmdStr, resp)
-				return
 			} else {
 				fmt.Printf("Command %s was successfully executed.\n", cmdStr)
-				return
 			}
-
+			return
 		}
 		if strings.Contains(err.Error(), "cannot open port "+portName) {
 			if time.Since(start) > retryTimeout {
@@ -134,7 +198,7 @@ func onReady() {
 
 	// Create menu items.
 	mInfo := systray.AddMenuItem("Info", "Show application info")
-	mChangePort := systray.AddMenuItem("Change Port", "Change serial port in config file")
+	mChangePort := systray.AddMenuItem("Change Port", "Run setup wizard to change port")
 	systray.AddSeparator()
 	mQuit := systray.AddMenuItem("Quit", "Exit Bazecor-CLI")
 
@@ -162,7 +226,13 @@ func onReady() {
 				fmt.Println("Bazecor-CLI\nVersion 1.0.0\nLars Faier")
 
 			case <-mChangePort.ClickedCh:
-				fmt.Println("To change port, update bazecor-cli-config.json and restart.")
+				newPort, err := runSetupWizard()
+				if err != nil {
+					fmt.Printf("Port selection failed: %v\n", err)
+					continue
+				}
+				port = newPort
+				fmt.Printf("Switched to port: %s\n", port)
 
 			case <-mQuit.ClickedCh:
 				systray.Quit()
