@@ -1,29 +1,37 @@
-//go:build windows
-
 package main
 
 import (
 	"bufio"
+	_ "embed"
 	"encoding/json"
 	"fmt"
 	"os"
+	"runtime"
 	"strings"
 	"time"
 
-	"github.com/charmbracelet/bubbles/list"
-	tea "github.com/charmbracelet/bubbletea"
+	"github.com/getlantern/systray"
 	"go.bug.st/serial"
-	"go.bug.st/serial/enumerator"
 )
 
-// config holds the selected COM port name
+//go:embed icon.png
+var iconPNG []byte
+
+//go:embed icon.ico
+var iconICO []byte
+
+// config holds the selected serial port name (e.g., COM3 or /dev/ttyACM0).
 type config struct {
 	Port string `json:"port"`
 }
 
-const configFile = "bazecor-cli-config.json"
+const (
+	configFile   = "bazecor-cli-config.json"
+	retryTimeout = 5 * time.Second
+	retryDelay   = 200 * time.Millisecond
+)
 
-// loadConfig reads and unmarshals the configuration file.
+// loadConfig reads the JSON config file.
 func loadConfig() (config, error) {
 	var cfg config
 	data, err := os.ReadFile(configFile)
@@ -36,7 +44,7 @@ func loadConfig() (config, error) {
 	return cfg, nil
 }
 
-// saveConfig writes the configuration to disk with restricted permissions.
+// saveConfig writes the config file with 0600 permissions.
 func saveConfig(cfg config) error {
 	data, err := json.MarshalIndent(cfg, "", "  ")
 	if err != nil {
@@ -45,108 +53,26 @@ func saveConfig(cfg config) error {
 	return os.WriteFile(configFile, data, 0o600)
 }
 
-// portModel implements a Bubbletea model for selecting a serial port.
-type portModel struct {
-	list   list.Model
-	chosen string
-	done   bool
-}
-
-// initialModel builds the list of available serial ports, including USB details.
-func initialModel() portModel {
-	portInfos, err := enumerator.GetDetailedPortsList()
-	items := make([]list.Item, 0)
-	if err == nil && len(portInfos) > 0 {
-		for _, port := range portInfos {
-			label := port.Name
-			if port.IsUSB {
-				label = fmt.Sprintf("%s (VID:PID %s:%s, %s)", port.Name, port.VID, port.PID, port.Product)
-			}
-			items = append(items, listItem(label))
-		}
-	} else {
-		items = append(items, listItem("No serial ports found"))
-	}
-
-	lst := list.New(items, list.NewDefaultDelegate(), 50, 12)
-	lst.Title = "Select Serial Port for Raise Keyboard"
-	return portModel{list: lst}
-}
-
-// listItem wraps a string to satisfy the list.Item interface.
-type listItem string
-
-func (i listItem) Title() string       { return string(i) }
-func (i listItem) Description() string { return "" }
-func (i listItem) FilterValue() string { return string(i) }
-
-// Init is called when the Bubbletea program starts.
-func (m portModel) Init() tea.Cmd { return nil }
-
-// Update handles key messages: Enter saves, Esc/Q quits.
-func (m portModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	switch msg := msg.(type) {
-	case tea.KeyMsg:
-		switch msg.String() {
-		case "enter":
-			selected := m.list.SelectedItem().(listItem)
-			// Extract only the port name (e.g., "COM5").
-			m.chosen = strings.Fields(string(selected))[0]
-			_ = saveConfig(config{Port: m.chosen})
-			m.done = true
-			return m, tea.Quit
-		case "q", "esc":
-			return m, tea.Quit
-		}
-	}
-
-	newList, cmd := m.list.Update(msg)
-	m.list = newList
-	return m, cmd
-}
-
-// View renders the list or a confirmation message once done.
-func (m portModel) View() string {
-	if m.done {
-		return fmt.Sprintf("Saved serial port: %s\n", m.chosen)
-	}
-	return m.list.View()
-}
-
-// detectSerialPort returns a configured port or launches the selection UI.
+// detectSerialPort returns a saved port from config.
 func detectSerialPort() (string, error) {
 	cfg, err := loadConfig()
-	if err == nil && cfg.Port != "" {
-		return cfg.Port, nil
-	}
-
-	program := tea.NewProgram(initialModel())
-	if _, err := program.Run(); err != nil {
-		return "", fmt.Errorf("failed to run port selector: %w", err)
-	}
-
-	cfg, err = loadConfig()
 	if err != nil || cfg.Port == "" {
-		return "", fmt.Errorf("no serial port configured")
+		return "", fmt.Errorf("no configured serial port; please set bazecor-cli-config.json")
 	}
 	return cfg.Port, nil
 }
 
-// sendSerialCommand opens the serial port, sends a command, and returns its response.
+// sendSerialCommand writes cmdStr to portName and reads until a single ".".
 func sendSerialCommand(portName, cmdStr string) (string, error) {
 	port, err := serial.Open(portName, &serial.Mode{BaudRate: 115200})
 	if err != nil {
 		return "", fmt.Errorf("cannot open port %s: %w", portName, err)
 	}
 	defer port.Close()
-
 	if _, err := port.Write([]byte(cmdStr + "\n")); err != nil {
-		return "", fmt.Errorf("write error: %w", err)
+		return "", fmt.Errorf("write error (%s): %w", cmdStr, err)
 	}
-
-	// Allow device to process and respond.
 	time.Sleep(100 * time.Millisecond)
-
 	scanner := bufio.NewScanner(port)
 	var respBuilder strings.Builder
 	for scanner.Scan() {
@@ -162,24 +88,113 @@ func sendSerialCommand(portName, cmdStr string) (string, error) {
 	return strings.TrimSpace(respBuilder.String()), nil
 }
 
+// sendCommand attempts send with retry on "cannot open port" for retryTimeout.
 func sendCommand(portName, cmdStr string) {
-	resp, err := sendSerialCommand(portName, cmdStr)
-	if err != nil {
-		fmt.Println("Error sending command: "+cmdStr+" due to following error", err)
-		os.Exit(1)
+	start := time.Now()
+	for {
+		resp, err := sendSerialCommand(portName, cmdStr)
+		if err == nil {
+			if resp != "" {
+				fmt.Printf("%s Response:\n%s\n", cmdStr, resp)
+				return
+			} else {
+				fmt.Printf("Command %s was successfully executed.\n", cmdStr)
+				return
+			}
+
+		}
+		if strings.Contains(err.Error(), "cannot open port "+portName) {
+			if time.Since(start) > retryTimeout {
+				fmt.Printf("Error sending '%s': %v (timeout)\n", cmdStr, err)
+				return
+			}
+			time.Sleep(retryDelay)
+			continue
+		}
+		fmt.Printf("Error sending '%s': %v\n", cmdStr, err)
+		return
 	}
-	fmt.Println(cmdStr + " Response:")
-	fmt.Println(resp)
 }
 
-func main() {
+// onReady sets up the systray menu and initial commands.
+func onReady() {
+	// Detect serial port.
 	port, err := detectSerialPort()
 	if err != nil {
-		fmt.Println("Error detecting serial port:", err)
-		os.Exit(1)
+		fmt.Printf("Error detecting serial port: %v\n", err)
 	}
-	fmt.Println("Using serial port:", port)
-	sendCommand(port, "version")
-	sendCommand(port, "layer.moveTo 2")
 
+	// Set tray icon based on OS.
+	if runtime.GOOS == "windows" {
+		systray.SetIcon(iconICO)
+	} else {
+		systray.SetIcon(iconPNG)
+	}
+	systray.SetTooltip("Bazecor-CLI")
+
+	// Create menu items.
+	mInfo := systray.AddMenuItem("Info", "Show application info")
+	mChangePort := systray.AddMenuItem("Change Port", "Change serial port in config file")
+	systray.AddSeparator()
+	mQuit := systray.AddMenuItem("Quit", "Exit Bazecor-CLI")
+
+	// Layer items 0-9.
+	mLayers := make([]*systray.MenuItem, 10)
+	for i := 0; i < 10; i++ {
+		label := fmt.Sprintf("Layer %d", i)
+		mLayers[i] = systray.AddMenuItem(label, "Set layer to "+label)
+	}
+	systray.AddSeparator()
+
+	// Immediately send version and default layer.
+	go sendCommand(port, "version")
+	defaultLayer := "2"
+	if runtime.GOOS == "darwin" {
+		defaultLayer = "0"
+	}
+	go sendCommand(port, fmt.Sprintf("layer.moveTo %s", defaultLayer))
+
+	// Listen for menu events.
+	go func() {
+		for {
+			select {
+			case <-mInfo.ClickedCh:
+				fmt.Println("Bazecor-CLI\nVersion 1.0.0\nLars Faier")
+
+			case <-mChangePort.ClickedCh:
+				fmt.Println("To change port, update bazecor-cli-config.json and restart.")
+
+			case <-mQuit.ClickedCh:
+				systray.Quit()
+				return
+			case <-mLayers[0].ClickedCh:
+				go sendCommand(port, "layer.moveTo 0")
+			case <-mLayers[1].ClickedCh:
+				go sendCommand(port, "layer.moveTo 1")
+			case <-mLayers[2].ClickedCh:
+				go sendCommand(port, "layer.moveTo 2")
+			case <-mLayers[3].ClickedCh:
+				go sendCommand(port, "layer.moveTo 3")
+			case <-mLayers[4].ClickedCh:
+				go sendCommand(port, "layer.moveTo 4")
+			case <-mLayers[5].ClickedCh:
+				go sendCommand(port, "layer.moveTo 5")
+			case <-mLayers[6].ClickedCh:
+				go sendCommand(port, "layer.moveTo 6")
+			case <-mLayers[7].ClickedCh:
+				go sendCommand(port, "layer.moveTo 7")
+			case <-mLayers[8].ClickedCh:
+				go sendCommand(port, "layer.moveTo 8")
+			case <-mLayers[9].ClickedCh:
+				go sendCommand(port, "layer.moveTo 9")
+			}
+		}
+	}()
+}
+
+// onExit cleans up resources on quit.
+func onExit() {}
+
+func main() {
+	systray.Run(onReady, onExit)
 }
