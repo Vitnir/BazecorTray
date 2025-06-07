@@ -15,13 +15,13 @@ import (
 	"go.bug.st/serial/enumerator"
 )
 
-type config struct{ Port string }
-
 //go:embed icon.png
 var iconPNG []byte
 
 //go:embed icon.ico
 var iconICO []byte
+
+type config struct{ Port string }
 
 const (
 	configFile   = "bazecor-cli-config.json"
@@ -29,23 +29,22 @@ const (
 	retryDelay   = 200 * time.Millisecond
 )
 
-// load/save config as before…
 func loadConfig() (config, error) {
 	var cfg config
-	data, err := os.ReadFile(configFile)
+	b, err := os.ReadFile(configFile)
 	if err != nil {
 		return cfg, err
 	}
-	err = json.Unmarshal(data, &cfg)
+	err = json.Unmarshal(b, &cfg)
 	return cfg, err
 }
 
 func saveConfig(cfg config) error {
-	data, err := json.MarshalIndent(cfg, "", "  ")
+	b, err := json.MarshalIndent(cfg, "", "  ")
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(configFile, data, 0600)
+	return os.WriteFile(configFile, b, 0o600)
 }
 
 func enumeratePorts() ([]string, error) {
@@ -55,44 +54,49 @@ func enumeratePorts() ([]string, error) {
 	}
 	ports := make([]string, len(infos))
 	for i, p := range infos {
-		label := p.Name
+		lbl := p.Name
 		if p.IsUSB {
-			label = fmt.Sprintf("%s (VID:PID %s:%s, %s)", p.Name, p.VID, p.PID, p.Product)
+			lbl = fmt.Sprintf("%s (VID:PID %s:%s, %s)", p.Name, p.VID, p.PID, p.Product)
 		}
-		ports[i] = label
+		ports[i] = lbl
 	}
 	return ports, nil
 }
 
-func sendSerialCommand(port, cmd string) (string, error) {
-	p, err := serial.Open(port, &serial.Mode{BaudRate: 115200})
+func sendSerialCommand(portName, cmdStr string) (string, error) {
+	port, err := serial.Open(portName, &serial.Mode{BaudRate: 115200})
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("cannot open port %s: %w", portName, err)
 	}
-	defer p.Close()
-	p.Write([]byte(cmd + "\n"))
+	defer port.Close()
+	if _, err := port.Write([]byte(cmdStr + "\n")); err != nil {
+		return "", fmt.Errorf("write error (%s): %w", cmdStr, err)
+	}
 	time.Sleep(100 * time.Millisecond)
-	s := bufio.NewScanner(p)
-	var out strings.Builder
-	for s.Scan() {
-		ln := s.Text()
+	scanner := bufio.NewScanner(port)
+	var sb strings.Builder
+	for scanner.Scan() {
+		ln := scanner.Text()
 		if ln == "." {
 			break
 		}
-		out.WriteString(ln + "\n")
+		sb.WriteString(ln + "\n")
 	}
-	return strings.TrimSpace(out.String()), s.Err()
+	if err := scanner.Err(); err != nil {
+		return "", fmt.Errorf("read error: %w", err)
+	}
+	return strings.TrimSpace(sb.String()), nil
 }
 
-func sendCommand(port, cmd string) {
+func sendCommand(port, cmdStr string) {
 	start := time.Now()
 	for {
-		resp, err := sendSerialCommand(port, cmd)
+		resp, err := sendSerialCommand(port, cmdStr)
 		if err == nil {
 			if resp != "" {
-				fmt.Printf("%s Response:\n%s\n", cmd, resp)
+				fmt.Printf("%s Response:\n%s\n", cmdStr, resp)
 			} else {
-				fmt.Printf("%s executed.\n", cmd)
+				fmt.Printf("Command %s executed.\n", cmdStr)
 			}
 			return
 		}
@@ -101,7 +105,7 @@ func sendCommand(port, cmd string) {
 			time.Sleep(retryDelay)
 			continue
 		}
-		fmt.Printf("Error '%s': %v\n", cmd, err)
+		fmt.Printf("Error '%s': %v\n", cmdStr, err)
 		return
 	}
 }
@@ -111,14 +115,21 @@ func main() {
 }
 
 func onReady() {
-	// Load config or default to first port
+	// 1) Load or init config + ports
 	cfg, _ := loadConfig()
 	ports, _ := enumeratePorts()
 	if cfg.Port == "" && len(ports) > 0 {
 		cfg.Port = strings.Fields(ports[0])[0]
+		_ = saveConfig(cfg)
 	}
 
-	// Tray icon
+	// 2) Determine default layer: Win/Linux=2, macOS=0
+	currentLayer := 2
+	if runtime.GOOS == "darwin" {
+		currentLayer = 0
+	}
+
+	// 3) Icon & tooltip
 	if runtime.GOOS == "windows" {
 		systray.SetIcon(iconICO)
 	} else {
@@ -126,80 +137,84 @@ func onReady() {
 	}
 	systray.SetTooltip("Bazecor-CLI")
 
-	// Port submenu
-	mPortRoot := systray.AddMenuItem("📟 Select Port", "")
+	// 4) Port submenu
+	mPort := systray.AddMenuItem("📟 Select Port", "Choose serial port")
 	portItems := make([]*systray.MenuItem, len(ports))
 	for i, full := range ports {
-		name := strings.Fields(full)[0] // actual port name
-		portItems[i] = mPortRoot.AddSubMenuItemCheckbox(name, full, name == cfg.Port)
+		name := strings.Fields(full)[0]
+		checked := name == cfg.Port
+		portItems[i] = mPort.AddSubMenuItemCheckbox(name, full, checked)
 	}
-	systray.AddSeparator()
 
-	// Layer submenu
-	mLayerRoot := systray.AddMenuItem("🎛️ Select Layer", "")
+	// 5) Layer submenu
+	mLayer := systray.AddMenuItem("🎛️ Select Layer", "Choose active layer")
 	layerItems := make([]*systray.MenuItem, 10)
-	currentLayer := 0 // default; or load from config if you store it
-	for i := 0; i < 10; i++ {
-		layerItems[i] = mLayerRoot.AddSubMenuItemCheckbox(
-			fmt.Sprintf("%d", i), "", i == currentLayer)
+	for i := range layerItems {
+		checked := (i == currentLayer)
+		layerItems[i] = mLayer.AddSubMenuItemCheckbox(
+			fmt.Sprintf("%d", i), "", checked)
 	}
-	systray.AddSeparator()
 
-	// Info + Quit
+	// 6) Info & Quit
 	mInfo := systray.AddMenuItem("ℹ️ Info", "Show version & author")
-	mQuit := systray.AddMenuItem("🚪 Quit", "Exit the app")
+	mQuit := systray.AddMenuItem("🚪 Quit", "Exit Bazecor-CLI")
 
-	// Send initial version + default layer
+	// 7) Initial commands
 	go sendCommand(cfg.Port, "version")
 	go sendCommand(cfg.Port, fmt.Sprintf("layer.moveTo %d", currentLayer))
 
-	// Event loop
+	// 8) Spawn per-item goroutines
+
+	// Info
 	go func() {
-		for {
-			select {
-			case <-mInfo.ClickedCh:
-				fmt.Println("Bazecor-CLI\nVersion 1.0.0\nAuthor: Lars Faier")
-
-			case <-mQuit.ClickedCh:
-				systray.Quit()
-				return
-
-			case <-mPortRoot.ClickedCh:
-				// do nothing—only sub-items are actionable
-
-			default:
-				// handle port sub-items
-				for i, itm := range portItems {
-					select {
-					case <-itm.ClickedCh:
-						// uncheck all, then check the one clicked
-						for _, x := range portItems {
-							x.Uncheck()
-						}
-						itm.Check()
-						cfg.Port = strings.Fields(ports[i])[0]
-						saveConfig(cfg)
-						fmt.Println("Switched port to", cfg.Port)
-					default:
-					}
-				}
-				// handle layer sub-items
-				for i, itm := range layerItems {
-					select {
-					case <-itm.ClickedCh:
-						for _, x := range layerItems {
-							x.Uncheck()
-						}
-						itm.Check()
-						currentLayer = i
-						go sendCommand(cfg.Port, fmt.Sprintf("layer.moveTo %d", i))
-					default:
-					}
-				}
-				time.Sleep(100 * time.Millisecond)
-			}
+		for range mInfo.ClickedCh {
+			fmt.Println("Bazecor-CLI")
+			fmt.Println("Version 1.0.0")
+			fmt.Println("Author: Lars Faier")
 		}
 	}()
+
+	// Quit
+	go func() {
+		for range mQuit.ClickedCh {
+			systray.Quit()
+			return
+		}
+	}()
+
+	// Ports
+	for i, itm := range portItems {
+		i, itm := i, itm
+		go func() {
+			for range itm.ClickedCh {
+				// uncheck all
+				for _, x := range portItems {
+					x.Uncheck()
+				}
+				itm.Check()
+				// switch
+				cfg.Port = strings.Fields(ports[i])[0]
+				_ = saveConfig(cfg)
+				fmt.Println("Port switched to", cfg.Port)
+				go sendCommand(cfg.Port, "version")
+			}
+		}()
+	}
+
+	// Layers
+	for i, itm := range layerItems {
+		i, itm := i, itm
+		go func() {
+			for range itm.ClickedCh {
+				// uncheck old
+				layerItems[currentLayer].Uncheck()
+				// check new
+				itm.Check()
+				currentLayer = i
+				go sendCommand(cfg.Port, fmt.Sprintf("layer.moveTo %d", i))
+			}
+		}()
+	}
 }
 
 func onExit() {}
