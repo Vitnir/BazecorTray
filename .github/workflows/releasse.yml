@@ -12,6 +12,11 @@ jobs:
     steps:
       - uses: actions/checkout@v3
 
+      - name: Install native deps for systray
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libayatana-appindicator3-dev zip
+
       - name: Set up Go
         uses: actions/setup-go@v4
         with:
@@ -19,7 +24,7 @@ jobs:
 
       - name: Build Linux
         run: |
-          go build -o BazecorTray-linux-amd64
+          go build -o BazecorTray-linux-amd64 main.go
           zip BazecorTray-linux-amd64.zip BazecorTray-linux-amd64
 
       - name: Upload Linux ZIP
@@ -45,8 +50,8 @@ jobs:
 
       - name: Build macOS ${{ matrix.arch }}
         run: |
-          go build -o BazecorTray-darwin-{{ matrix.arch }} main.go
-          zip BazecorTray-darwin-{{ matrix.arch }}.zip BazecorTray-darwin-{{ matrix.arch }}
+          GOOS=darwin GOARCH=${{ matrix.arch }} go build -o BazecorTray-darwin-${{ matrix.arch }} main.go
+          zip BazecorTray-darwin-${{ matrix.arch }}.zip BazecorTray-darwin-${{ matrix.arch }}
 
       - name: Upload macOS ZIP
         uses: softprops/action-gh-release@v1
@@ -73,10 +78,12 @@ jobs:
         run: rsrc -ico icon.ico -o icon.syso
 
       - name: Build Windows .exe
-        shell: bash
+        run: go build -ldflags="-H windowsgui" -o BazecorTray-windows-amd64.exe main.go
+
+      - name: Zip Windows exe
+        shell: pwsh
         run: |
-          go build -ldflags="-H windowsgui" -o BazecorTray-windows-amd64.exe
-          zip BazecorTray-windows-amd64.zip BazecorTray-windows-amd64.exe
+          Compress-Archive -Path BazecorTray-windows-amd64.exe -DestinationPath BazecorTray-windows-amd64.zip
 
       - name: Upload Windows ZIP
         uses: softprops/action-gh-release@v1
