@@ -24,7 +24,7 @@ var iconICO []byte
 type config struct{ Port string }
 
 const (
-	configFile   = "bazecor-cli-config.json"
+	configFile   = "bazecortray-config.json"
 	retryTimeout = 5 * time.Second
 	retryDelay   = 200 * time.Millisecond
 )

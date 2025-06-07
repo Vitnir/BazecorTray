@@ -1,4 +1,4 @@
-module Bazecor-cli
+module BazecorTray
 
 go 1.24.0
 
