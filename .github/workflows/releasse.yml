@@ -6,21 +6,65 @@ on:
       - 'v*.*.*'
 
 jobs:
-  build:
+  build-linux:
+    name: Linux (amd64)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v3
 
-      - uses: actions/setup-go@v4
+      - name: Set up Go
+        uses: actions/setup-go@v4
         with:
           go-version: '1.21'
 
-      - uses: actions/cache@v3
+      - name: Build Linux
+        run: |
+          go build -o BazecorTray-linux-amd64
+          zip BazecorTray-linux-amd64.zip BazecorTray-linux-amd64
+
+      - name: Upload Linux ZIP
+        uses: softprops/action-gh-release@v1
         with:
-          path: |
-            ~/.cache/go-build
-            ~/go/pkg/mod
-          key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
+          files: BazecorTray-linux-amd64.zip
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  build-macos:
+    name: macOS (amd64 + arm64)
+    runs-on: macos-latest
+    strategy:
+      matrix:
+        arch: [amd64, arm64]
+    steps:
+      - uses: actions/checkout@v3
+
+      - name: Set up Go
+        uses: actions/setup-go@v4
+        with:
+          go-version: '1.21'
+
+      - name: Build macOS ${{ matrix.arch }}
+        run: |
+          go build -o BazecorTray-darwin-{{ matrix.arch }} main.go
+          zip BazecorTray-darwin-{{ matrix.arch }}.zip BazecorTray-darwin-{{ matrix.arch }}
+
+      - name: Upload macOS ZIP
+        uses: softprops/action-gh-release@v1
+        with:
+          files: BazecorTray-darwin-${{ matrix.arch }}.zip
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  build-windows:
+    name: Windows (amd64)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v3
+
+      - name: Set up Go
+        uses: actions/setup-go@v4
+        with:
+          go-version: '1.21'
 
       - name: Install rsrc
         run: go install github.com/akavel/rsrc@latest
@@ -28,33 +72,15 @@ jobs:
       - name: Generate icon.syso
         run: rsrc -ico icon.ico -o icon.syso
 
-      - name: Build Windows
+      - name: Build Windows .exe
+        shell: bash
         run: |
-          GOOS=windows GOARCH=amd64 go build -ldflags="-H windowsgui" -o BazecorTray-windows-amd64.exe
+          go build -ldflags="-H windowsgui" -o BazecorTray-windows-amd64.exe
           zip BazecorTray-windows-amd64.zip BazecorTray-windows-amd64.exe
 
-      - name: Build macOS amd64
-        run: |
-          GOOS=darwin GOARCH=amd64 go build -o BazecorTray-darwin-amd64
-          zip BazecorTray-darwin-amd64.zip BazecorTray-darwin-amd64
-
-      - name: Build macOS arm64
-        run: |
-          GOOS=darwin GOARCH=arm64 go build -o BazecorTray-darwin-arm64
-          zip BazecorTray-darwin-arm64.zip BazecorTray-darwin-arm64
-
-      - name: Build Linux
-        run: |
-          GOOS=linux GOARCH=amd64 go build -o BazecorTray-linux-amd64
-          zip BazecorTray-linux-amd64.zip BazecorTray-linux-amd64
-
-      - name: Publish Release
+      - name: Upload Windows ZIP
         uses: softprops/action-gh-release@v1
         with:
-          files: |
-            BazecorTray-windows-amd64.zip
-            BazecorTray-darwin-amd64.zip
-            BazecorTray-darwin-arm64.zip
-            BazecorTray-linux-amd64.zip
+          files: BazecorTray-windows-amd64.zip
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
