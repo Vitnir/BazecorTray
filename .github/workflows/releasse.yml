@@ -9,29 +9,26 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out code
-        uses: actions/checkout@v3
+      - uses: actions/checkout@v3
 
-      - name: Set up Go
-        uses: actions/setup-go@v4
+      - uses: actions/setup-go@v4
         with:
           go-version: '1.21'
 
-      - name: Cache Go modules
-        uses: actions/cache@v3
+      - uses: actions/cache@v3
         with:
           path: |
             ~/.cache/go-build
             ~/go/pkg/mod
           key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
 
-      - name: Install rsrc (for Windows icon)
+      - name: Install rsrc
         run: go install github.com/akavel/rsrc@latest
 
       - name: Generate icon.syso
         run: rsrc -ico icon.ico -o icon.syso
 
-      - name: Build Windows (GUI)
+      - name: Build Windows
         run: |
           GOOS=windows GOARCH=amd64 go build -ldflags="-H windowsgui" -o BazecorTray-windows-amd64.exe
           zip BazecorTray-windows-amd64.zip BazecorTray-windows-amd64.exe
@@ -46,12 +43,12 @@ jobs:
           GOOS=darwin GOARCH=arm64 go build -o BazecorTray-darwin-arm64
           zip BazecorTray-darwin-arm64.zip BazecorTray-darwin-arm64
 
-      - name: Build Linux amd64
+      - name: Build Linux
         run: |
           GOOS=linux GOARCH=amd64 go build -o BazecorTray-linux-amd64
           zip BazecorTray-linux-amd64.zip BazecorTray-linux-amd64
 
-      - name: Package Release Assets
+      - name: Publish Release
         uses: softprops/action-gh-release@v1
         with:
           files: |
