@@ -1,16 +1,63 @@
+name: Build & Release
+
 on:
   push:
     tags:
       - 'v*.*.*'
 
 jobs:
-  release:
+  build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
-      - uses: goreleaser/goreleaser-action@v4
+      - name: Check out code
+        uses: actions/checkout@v3
+
+      - name: Set up Go
+        uses: actions/setup-go@v4
         with:
-          version: latest
-          args: release --rm-dist
+          go-version: '1.21'
+
+      - name: Cache Go modules
+        uses: actions/cache@v3
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
+
+      - name: Install rsrc (for Windows icon)
+        run: go install github.com/akavel/rsrc@latest
+
+      - name: Generate icon.syso
+        run: rsrc -ico icon.ico -o icon.syso
+
+      - name: Build Windows (GUI)
+        run: |
+          GOOS=windows GOARCH=amd64 go build -ldflags="-H windowsgui" -o BazecorTray-windows-amd64.exe
+          zip BazecorTray-windows-amd64.zip BazecorTray-windows-amd64.exe
+
+      - name: Build macOS amd64
+        run: |
+          GOOS=darwin GOARCH=amd64 go build -o BazecorTray-darwin-amd64
+          zip BazecorTray-darwin-amd64.zip BazecorTray-darwin-amd64
+
+      - name: Build macOS arm64
+        run: |
+          GOOS=darwin GOARCH=arm64 go build -o BazecorTray-darwin-arm64
+          zip BazecorTray-darwin-arm64.zip BazecorTray-darwin-arm64
+
+      - name: Build Linux amd64
+        run: |
+          GOOS=linux GOARCH=amd64 go build -o BazecorTray-linux-amd64
+          zip BazecorTray-linux-amd64.zip BazecorTray-linux-amd64
+
+      - name: Package Release Assets
+        uses: softprops/action-gh-release@v1
+        with:
+          files: |
+            BazecorTray-windows-amd64.zip
+            BazecorTray-darwin-amd64.zip
+            BazecorTray-darwin-arm64.zip
+            BazecorTray-linux-amd64.zip
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
