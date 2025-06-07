@@ -1,0 +1,27 @@
+project_name: BazecorTray
+
+builds:
+  - env:
+      - CGO_ENABLED=0
+    goos:
+      - windows
+      - darwin
+      - linux
+    goarch:
+      - amd64
+      - arm64
+    ldflags:
+      - "-H windowsgui"
+    hooks:
+      pre: |
+        go install github.com/akavel/rsrc@latest
+        rsrc -ico icon.ico -o icon.syso
+
+archive:
+  format: zip
+  wrap: false
+
+release:
+  github:
+    owner: Vitnir
+    name: BazecorTray
