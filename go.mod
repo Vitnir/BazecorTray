@@ -5,6 +5,7 @@ go 1.27.4
 require (
 	github.com/getlantern/systray v1.2.2
 	go.bug.st/serial v1.6.2
+	golang.org/x/sys v0.32.0
 )
 
 require (
@@ -18,5 +19,4 @@ require (
 	github.com/go-stack/stack v1.8.0 // indirect
 	github.com/oxtoacart/bpool v0.0.0-20190530202638-03653db5a59c // indirect
 	github.com/stretchr/testify v1.10.0 // indirect
-	golang.org/x/sys v0.32.0 // indirect
 )
