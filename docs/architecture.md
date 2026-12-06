@@ -11,6 +11,7 @@ The code is split into the tray integration in `main.go` and four packages under
 | `main` (`main.go`) | Command-line options, tray menu, wiring of the packages |
 | `internal/config` | Location, loading, validation and atomic saving of `config.json` |
 | `internal/device` | Listing serial ports and identifying Dygma keyboards by USB IDs |
+| `internal/editor` | Opening `config.json` in the editor of the desktop |
 | `internal/focus` | Focus protocol client: sending commands, reading and limiting replies, preparing device text for display |
 | `internal/instance` | Single-instance lock per user session |
 
@@ -58,7 +59,7 @@ sequenceDiagram
     end
 ```
 
-`connect` runs at startup, after a port is chosen in the `Select Port` submenu and after a click on the status line. The status line click additionally calls `resolvePort` before connecting. A click on a layer entry sends only `layer.moveTo N`; a failure is logged but does not change the status line.
+`connect` runs at startup, after a port is chosen in the `Select Port` submenu and after a click on the status line. Before connecting, the status line click reloads `config.json` and calls `resolvePort`; if the `defaultLayer` of the running operating system changed, the new default becomes the selected layer. A click on a layer entry sends only `layer.moveTo N`; a failure is logged but does not change the status line.
 
 ### Configuration
 
@@ -69,6 +70,10 @@ sequenceDiagram
 - A profile whose `defaultLayer` is outside 0 to 9 is replaced by the default of that profile, and the error is logged. The other values of the file are kept.
 
 `config.Save` writes the configuration into a temporary file in the same directory, flushes it to disk and renames it to `config.json`. An interrupted write therefore leaves the previous file intact. The directory is created with mode `0700` and the file with mode `0600`.
+
+### Editing the configuration
+
+`Edit Configuration…` creates `config.json` with the current settings if it does not exist (`config.Ensure`) and opens it with `editor.Open`: `xdg-open` on Linux, `open -t` on macOS and `notepad.exe` on Windows. The path is passed as a single program argument, never through a shell. BazecorTray does not watch the file; the changes take effect with the next click on the status line.
 
 ### Port detection
 

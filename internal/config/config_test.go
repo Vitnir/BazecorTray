@@ -187,3 +187,33 @@ func TestPathUsesEnvironment(t *testing.T) {
 		t.Fatalf("got %q, want %q", got, want)
 	}
 }
+
+func TestEnsureCreatesMissingFileOnly(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	cfg := Default()
+	cfg.Port = "/dev/ttyACM0"
+	if err := Ensure(path, cfg); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Load(path)
+	if err != nil || got.Port != "/dev/ttyACM0" {
+		t.Fatalf("after Ensure: %+v, %v", got, err)
+	}
+	// An existing file is not overwritten.
+	if err := os.WriteFile(path, []byte(`{"port":"COM7"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := Ensure(path, Default()); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := Load(path); got.Port != "COM7" {
+		t.Fatalf("Ensure overwrote the existing file: %+v", got)
+	}
+}
+
+func TestEnsureReportsInaccessiblePath(t *testing.T) {
+	file := writeFile(t, "{}")
+	if err := Ensure(filepath.Join(file, "config.json"), Default()); err == nil {
+		t.Fatal("Ensure succeeded below a regular file")
+	}
+}
