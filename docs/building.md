@@ -134,18 +134,17 @@ To start the application at login, add `BazecorTray.app` under System Settings, 
 
 ## Release workflow
 
-Releases are built and published by GitHub Actions without manual steps. Four workflows in `.github/workflows/` share the work:
+Releases are built and published by GitHub Actions without manual steps. Three workflows in `.github/workflows/` share the work:
 
 | Workflow | Trigger | Task |
 | --- | --- | --- |
 | `build.yml` | Called by the other two workflows | Builds all targets and uploads one ZIP archive per target as a workflow artifact |
-| `ci.yml` | Pull request to `main` | Checks branch name and commit messages, runs `gofmt` and `go vet`, runs the tests with coverage, builds all targets with version `0.0.0-pr.<number>` |
-| `sonarqube.yml` | Completion of `ci.yml` for a pull request | Analyzes the pull request with SonarQube Cloud, see [Code analysis](#code-analysis) |
+| `ci.yml` | Pull request to `main` | Checks branch name and commit messages, runs `gofmt` and `go vet`, runs the tests with coverage, analyzes the pull request with SonarQube Cloud (see [Code analysis](#code-analysis)) and builds all targets with version `0.0.0-pr.<number>` |
 | `release.yml` | Push to `main`, that is, every merged pull request | Determines the version, builds all targets, analyzes `main` with SonarQube Cloud and publishes a release if required |
 
 ```mermaid
 flowchart LR
-    pr[Pull request] -->|ci.yml| checks{Conventions, Lint,<br/>Test, Build}
+    pr[Pull request] -->|ci.yml| checks{Conventions, Lint, Test,<br/>SonarQube, Build}
     checks -->|all passed, approved| merge[Merge to main]
     merge -->|release.yml| version[scripts/next-version.sh]
     version --> build[build.yml]
@@ -193,18 +192,13 @@ The Go version is read from `go.mod` (`go-version-file: go.mod`), so `go.mod` is
 
 SonarQube Cloud (organization `vitnir`, project `Vitnir_BazecorTray`) analyzes every pull request and `main`. It applies the quality gate `Sonar way`, which requires at least 80 % test coverage, at most 3 % duplicated lines and an A rating for security, reliability and maintainability on new code, and all security hotspots to be reviewed.
 
-The analysis of a pull request is split into two workflows, so that pull requests from forks are analyzed the same way as pull requests from branches of this repository:
-
-1. `ci.yml` runs the tests of the pull request without access to any credentials and uploads the coverage report and the pull request data as the artifact `sonar-input`.
-2. `sonarqube.yml` starts when `ci.yml` has finished successfully. It runs in the context of this repository, validates the pull request data, checks out the pull request sources and passes them with the coverage report to the SonarQube scanner. It never builds or executes code from the pull request. SonarQube Cloud reports the result of the quality gate as a check on the pull request.
-
-The analysis configuration (`-Dsonar.*` arguments) is defined in the workflows on `main`. A `sonar-project.properties` file in a pull request is deleted before the analysis, so a pull request cannot change which files are measured.
+The job `SonarQube` in `ci.yml` analyzes each pull request. It downloads the coverage report of the job `Test`, runs the SonarQube scanner and waits for the quality gate (`sonar.qualitygate.wait=true`). If the quality gate fails, the job fails, and the pull request cannot be merged. SonarQube Cloud also reports the result as a comment and check on the pull request.
 
 The workflows authenticate with secretless analysis: the SonarQube Auth action exchanges the GitHub OIDC token of the job for a project-scoped token that is valid for 30 minutes. No SonarQube token is stored in the repository. Secretless analysis is enabled in the SonarQube Cloud organization settings under *Analysis*.
 
-`release.yml` analyzes `main` with the released version as project version (`sonar.projectVersion`). Because the project uses the new code definition *Previous version*, the period that counts as new code starts again with every release.
+GitHub does not grant the OIDC permission to workflows of pull requests from forks. For these pull requests, the job `SonarQube` fails with a message that refers to [`CONTRIBUTING.md`](../CONTRIBUTING.md#pull-requests-from-forks). An analysis in a separate workflow with elevated permissions (`workflow_run` or `pull_request_target`) is deliberately not used: it would check out code from the fork in a job that holds credentials, which SonarQube itself reports as a vulnerability (rule `githubactions:S7631`).
 
-Open question: SonarQube documents secretless analysis only for workflows triggered by `pull_request` and `push`. Whether GitHub issues the OIDC token to a `workflow_run` workflow is not documented. The first pull request after `sonarqube.yml` reaches `main` verifies this. If the authentication step fails, `sonarqube.yml` has to use a stored `SONAR_TOKEN` secret instead.
+`release.yml` analyzes `main` with the released version as project version (`sonar.projectVersion`). Because the project uses the new code definition *Previous version*, the period that counts as new code starts again with every release.
 
 ### Constraints
 
