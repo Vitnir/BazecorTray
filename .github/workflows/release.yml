@@ -117,14 +117,14 @@ jobs:
 
       - name: Create checksums
         working-directory: dist
-        run: sha256sum *.zip > checksums.txt
+        run: sha256sum -- * > checksums.txt
 
       - name: Create release notes
         run: scripts/next-version.sh --notes > release-notes.md
 
       - name: Publish
         run: |
-          gh release create "$TAG" dist/*.zip dist/checksums.txt \
+          gh release create "$TAG" dist/* \
             --target "$GITHUB_SHA" \
             --title "$TAG" \
             --notes-file release-notes.md \

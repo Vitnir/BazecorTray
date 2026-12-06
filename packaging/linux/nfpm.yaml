@@ -1,0 +1,54 @@
+# nfpm configuration for the .rpm and .deb packages.
+# Used by .github/workflows/build.yml with the environment variables
+# VERSION, ARCH (amd64 or arm64) and PKGROOT (directory with the files below).
+name: bazecortray
+version: ${VERSION}
+version_schema: semver
+arch: ${ARCH}
+platform: linux
+section: utils
+priority: optional
+maintainer: Vitnir <49677342+Vitnir@users.noreply.github.com>
+vendor: Vitnir
+homepage: https://github.com/Vitnir/BazecorTray
+license: Apache-2.0
+description: |
+  System tray application that switches the active layer of a Dygma keyboard
+  (Raise, Defy) over its USB serial interface.
+
+overrides:
+  rpm:
+    depends:
+      - gtk3
+      - libayatana-appindicator-gtk3
+  deb:
+    depends:
+      - libgtk-3-0t64 | libgtk-3-0
+      - libayatana-appindicator3-1
+
+contents:
+  - src: ${PKGROOT}/bazecortray
+    dst: /usr/bin/bazecortray
+    file_info: { mode: 0755 }
+  - src: ${PKGROOT}/bazecortray.service
+    dst: /usr/lib/systemd/user/bazecortray.service
+    file_info: { mode: 0644 }
+  - src: ${PKGROOT}/70-bazecortray.rules
+    dst: /usr/lib/udev/rules.d/70-bazecortray.rules
+    file_info: { mode: 0644 }
+  - src: ${PKGROOT}/bazecortray.desktop
+    dst: /usr/share/applications/bazecortray.desktop
+    file_info: { mode: 0644 }
+  - src: ${PKGROOT}/bazecortray.png
+    dst: /usr/share/pixmaps/bazecortray.png
+    file_info: { mode: 0644 }
+  - src: ${PKGROOT}/LICENSE
+    dst: /usr/share/licenses/bazecortray/LICENSE
+    file_info: { mode: 0644 }
+  - src: ${PKGROOT}/NOTICE
+    dst: /usr/share/licenses/bazecortray/NOTICE
+    file_info: { mode: 0644 }
+
+scripts:
+  postinstall: ${PKGROOT}/postinstall.sh
+  preremove: ${PKGROOT}/preremove.sh

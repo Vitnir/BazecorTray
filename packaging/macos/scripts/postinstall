@@ -1,0 +1,9 @@
+#!/bin/sh
+# Starts BazecorTray in the session of the logged-in user. Other users get it
+# at their next login through the LaunchAgent.
+agent=/Library/LaunchAgents/de.faier.bazecortray.plist
+uid=$(stat -f %u /dev/console)
+if [ "$uid" -ne 0 ]; then
+  launchctl bootstrap "gui/$uid" "$agent" >/dev/null 2>&1 || :
+fi
+exit 0

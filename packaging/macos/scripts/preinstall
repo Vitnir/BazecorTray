@@ -1,0 +1,8 @@
+#!/bin/sh
+# Stops a running BazecorTray of the logged-in user before an upgrade.
+agent=/Library/LaunchAgents/de.faier.bazecortray.plist
+uid=$(stat -f %u /dev/console)
+if [ "$uid" -ne 0 ] && [ -f "$agent" ]; then
+  launchctl bootout "gui/$uid" "$agent" >/dev/null 2>&1 || :
+fi
+exit 0
