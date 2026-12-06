@@ -4,7 +4,7 @@ This document describes how to build BazecorTray on each platform and how the Gi
 
 ## Overview
 
-BazecorTray is a single Go module (`go.mod`, module `BazecorTray`, `go 1.27.4`). The icons `icon.png` and `icon.ico` are embedded into the binary with `go:embed`, so the binary has no runtime file dependencies. The Windows build additionally links `icon.syso`, which gives the `.exe` its file icon in Explorer.
+BazecorTray is a single Go module (`go.mod`, module `BazecorTray`, `go 1.27.4`). The icons `icon.png` and `icon.ico` are embedded into the binary with `go:embed`, so the binary has no runtime file dependencies. The Windows build additionally links `icon_windows_amd64.syso`, which gives the `.exe` its file icon in Explorer. The `_windows_amd64` suffix restricts the file to that target; without it, Go passes the Windows object file to the linker on every platform, and the macOS and Linux `arm64` linkers reject it.
 
 Whether cgo is required depends on the platform:
 
@@ -56,13 +56,13 @@ For installation as a background service, continue with the [Linux service runbo
 
 ```powershell
 go install github.com/akavel/rsrc@latest
-rsrc -ico icon.ico -o icon.syso
+rsrc -arch amd64 -ico icon.ico -o icon_windows_amd64.syso
 go build -ldflags="-H windowsgui" -o BazecorTray.exe
 ```
 
 `-H windowsgui` builds a GUI subsystem binary, so no console window opens. As a consequence, `--check` and `--setup` print nothing when run from this binary. Use a build without `-H windowsgui` for these options.
 
-`icon.syso` is checked into the repository. Regenerate it only after changing `icon.ico`, for example with ImageMagick:
+`icon_windows_amd64.syso` is checked into the repository. Regenerate it only after changing `icon.ico`, for example with ImageMagick:
 
 ```powershell
 magick icon.png -define icon:auto-resize=64,48,32,16 icon.ico
