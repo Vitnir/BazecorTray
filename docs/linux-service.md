@@ -21,7 +21,7 @@ This runbook installs BazecorTray as a systemd user service so that it starts wi
   ```
 
   If the device belongs to `dialout` (Fedora, Debian, Ubuntu) or `uucp` (Arch Linux) and you are not a member, add yourself with `sudo usermod -aG dialout "$USER"` and log in again.
-- A built `bazecortray` binary. See [Building and releasing](building.md).
+- The `bazecortray` binary and `bazecortray.service`, both contained in the Linux archive of a [release](https://github.com/Vitnir/BazecorTray/releases/latest). When building from source, see [Building and releasing](building.md); the unit file is in `packaging/linux/`.
 
 ## Installation
 
@@ -31,7 +31,7 @@ This runbook installs BazecorTray as a systemd user service so that it starts wi
    ./bazecortray --check
    ```
 
-2. Install the binary and the unit file. The unit file expects the binary at `~/.local/bin/bazecortray`.
+2. Install the binary and the unit file. The unit file expects the binary at `~/.local/bin/bazecortray`. The commands below use the paths of a source checkout; from an extracted release archive, use `bazecortray.service` instead of `packaging/linux/bazecortray.service`.
 
    ```bash
    install -Dm755 bazecortray ~/.local/bin/bazecortray

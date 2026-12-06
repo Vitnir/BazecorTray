@@ -21,10 +21,45 @@ go build -o bazecortray .
 
 ## Branches and commits
 
-- Create a branch from the current `main`. Direct pushes to `main` are blocked.
-- Keep the history linear: update your branch with `git rebase main`, not with a merge.
+Branch names and commit messages determine the version of the next release (see [Releases](#releases)). The `Conventions` check (`scripts/check-conventions.sh`) validates them in every pull request.
+
+### Branch names
+
+Create your branch from the current `main`. Direct pushes to `main` are blocked. Besides `main`, only these branch names are allowed:
+
+| Branch | Content | Rule |
+| --- | --- | --- |
+| `fix/<name>` | Bug fixes, documentation, maintenance | Must not contain a breaking change |
+| `feat/<name>` | New functionality | Must not contain a breaking change |
+| `breaking/<name>` | Changes that are incompatible with the previous release | Must contain at least one breaking change |
+
+`<name>` consists of lowercase letters, digits, `.`, `_` and `-`, for example `fix/serial-timeout`. The repository ruleset `Branch names` rejects the creation of other branches in this repository.
+
+### Commit messages
+
+Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/):
+
+```text
+<type>[(<scope>)][!]: <description>
+
+[body]
+
+[BREAKING CHANGE: <what changed and how to migrate>]
+```
+
+| Type | Use for | Release |
+| --- | --- | --- |
+| `fix` | Bug fixes | patch, for example `1.4.2` → `1.4.3` |
+| `perf` | Performance improvements without behavior change | patch |
+| `feat` | New functionality | minor, for example `1.4.2` → `1.5.0` |
+| `refactor`, `docs`, `test`, `build`, `ci`, `chore`, `revert` | Changes that do not affect the shipped behavior | none |
+
+A `!` after the type or scope, or a `BREAKING CHANGE:` footer, marks a breaking change and results in a major release, for example `1.4.2` → `2.0.0`. Describe in the footer what users have to change.
+
+- Write the description in the imperative mood, in English, in lowercase, without a trailing period, for example `fix(serial): retry when the port is busy`. The whole subject line has at most 72 characters.
+- The pull request title follows the same format, because it becomes the commit message when a pull request is squashed.
 - Each commit contains one logical change and builds on its own.
-- Write the commit subject in the imperative mood, in English, with at most 72 characters, for example `Add read timeout to serial requests`. Explain in the body why the change is necessary if the subject does not make it obvious.
+- Keep the history linear: update your branch with `git rebase main`, not with a merge.
 - Do not add trailers or notes that attribute the change to AI tools.
 
 ## Pull requests
@@ -34,6 +69,7 @@ The `main` branch is protected by the repository ruleset `Protect main`. It enfo
 | Rule | Consequence |
 | --- | --- |
 | Pull request required | Every change reaches `main` through a pull request. |
+| Status checks must pass | The `CI` workflow (conventions, `gofmt`, `go vet` and the build for all targets) must succeed on the latest commit. |
 | Approval by the code owner | Every pull request needs an approving review from the code owner defined in `.github/CODEOWNERS` (`@Vitnir`). |
 | Stale approvals are dismissed | New commits after an approval require a new review. |
 | Conversations must be resolved | Open review threads block the merge. |
@@ -83,6 +119,10 @@ The code owner reviews each pull request for:
 - idle resource usage: the tray application must not poll or use CPU while no menu entry is clicked,
 - consistency with the existing structure of `main.go` and the documentation,
 - compliance with the rules in this document.
+
+## Releases
+
+Releases are created automatically. After every merge to `main`, the `Release` workflow builds all targets. If the commits since the last release contain `fix`, `perf`, `feat` or a breaking change, it determines the next version according to the table in [Commit messages](#commit-messages), creates the tag `vX.Y.Z` and publishes a GitHub release with the archives, `checksums.txt` and release notes generated from the commit messages. Merges that contain only other commit types are built but not released. Details are described in [Building and releasing](docs/building.md#release-workflow).
 
 ## License
 
