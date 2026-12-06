@@ -1,104 +1,75 @@
-name: Build & Release
+name: Release
 
-# Allow the workflow to create Releases and upload assets
-permissions:
-  contents: write
-
+# Runs on every push to main (that is, after every merged pull request).
+# main is always built; a GitHub release with a new tag is only created when
+# the commits since the last release contain fix, perf, feat or a breaking change.
 on:
   push:
-    tags:
-      - 'v*.*.*'
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Releases must not overlap, otherwise two runs could compute the same version.
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
-  build-linux:
-    name: Linux (amd64)
+  version:
+    name: Determine version
     runs-on: ubuntu-latest
+    outputs:
+      release: ${{ steps.next.outputs.release }}
+      version: ${{ steps.next.outputs.version }}
     steps:
       - uses: actions/checkout@v4
-
-      - name: Install native deps for systray
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            pkg-config \
-            libayatana-appindicator3-dev \
-            libgtk-3-dev \
-            libudev-dev \
-            zip
-
-      - name: Set up Go
-        uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
+          fetch-depth: 0
 
-      - name: Build Linux
+      - id: next
         run: |
-          go build -o BazecorTray-linux-amd64 main.go
-          zip BazecorTray-linux-amd64.zip BazecorTray-linux-amd64
+          scripts/next-version.sh | tee -a "$GITHUB_OUTPUT"
 
-      - name: Upload Linux ZIP
-        uses: softprops/action-gh-release@v1
-        with:
-          files: BazecorTray-linux-amd64.zip
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  build:
+    name: Build
+    needs: version
+    uses: ./.github/workflows/build.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
 
-  build-macos:
-    name: macOS (amd64 + arm64)
-    runs-on: macos-latest
-    strategy:
-      matrix:
-        arch: [amd64, arm64]
+  release:
+    name: Publish release
+    needs: [version, build]
+    if: needs.version.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
     env:
-      # ensure cgo is enabled for enumerator & systray
-      CGO_ENABLED: '1'
+      TAG: v${{ needs.version.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
-
-      - name: Set up Go
-        uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
+          fetch-depth: 0
 
-      - name: Build macOS ${{ matrix.arch }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dist-*
+          path: dist
+          merge-multiple: true
+
+      - name: Create checksums
+        working-directory: dist
+        run: sha256sum *.zip > checksums.txt
+
+      - name: Create release notes
+        run: scripts/next-version.sh --notes > release-notes.md
+
+      - name: Publish
         run: |
-          GOOS=darwin GOARCH=${{ matrix.arch }} go build -o BazecorTray-darwin-${{ matrix.arch }} main.go
-          zip BazecorTray-darwin-${{ matrix.arch }}.zip BazecorTray-darwin-${{ matrix.arch }}
-
-      - name: Upload macOS ZIP
-        uses: softprops/action-gh-release@v1
-        with:
-          files: BazecorTray-darwin-${{ matrix.arch }}.zip
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-  build-windows:
-    name: Windows (amd64)
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Go
-        uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-
-      - name: Install rsrc
-        run: go install github.com/akavel/rsrc@latest
-
-      - name: Generate icon.syso
-        run: rsrc -ico icon.ico -o icon.syso
-
-      - name: Build Windows .exe
-        run: go build -ldflags="-H windowsgui" -o BazecorTray-windows-amd64.exe main.go
-
-      - name: Zip Windows exe
-        shell: pwsh
-        run: Compress-Archive -Path BazecorTray-windows-amd64.exe -DestinationPath BazecorTray-windows-amd64.zip
-
-      - name: Upload Windows ZIP
-        uses: softprops/action-gh-release@v1
-        with:
-          files: BazecorTray-windows-amd64.zip
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          gh release create "$TAG" dist/*.zip dist/checksums.txt \
+            --target "$GITHUB_SHA" \
+            --title "$TAG" \
+            --notes-file release-notes.md \
+            --latest

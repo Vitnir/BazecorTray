@@ -28,10 +28,12 @@ var iconPNG []byte
 //go:embed icon.ico
 var iconICO []byte
 
-// appVersion can be overridden at build time:
+// appVersion is set at build time by the release workflow:
 //
-//	go build -ldflags "-X main.appVersion=1.1.0"
-var appVersion = "1.1.0"
+//	go build -ldflags "-X main.appVersion=1.2.0"
+//
+// Local builds without this flag report "dev".
+var appVersion = "dev"
 
 type Profile struct {
 	DefaultLayer int `json:"defaultLayer"`
