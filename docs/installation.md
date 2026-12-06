@@ -63,7 +63,7 @@ make
 sudo make install
 ```
 
-The runtime libraries GTK 3 and libayatana-appindicator must be installed; the packages declare them as dependencies, `make install` does not check them.
+The Linux binary is statically linked and needs no additional libraries.
 
 ### Verification
 
