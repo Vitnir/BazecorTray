@@ -31,7 +31,7 @@ Every [release](https://github.com/Vitnir/BazecorTray/releases/latest) contains 
 
 `<arch>` is `amd64` or `arm64`. `checksums.txt` in the release lists the SHA-256 checksum of every file.
 
-The installers are not signed with a code signing certificate. On the first start, Windows SmartScreen shows "Windows protected your PC"; select *More info* and *Run anyway*. macOS blocks the package as coming from an unidentified developer; open it with right-click and *Open*, or allow it under *System Settings*, *Privacy & Security*.
+The installers are not signed with a code signing certificate. On the first start, Windows SmartScreen shows "Windows protected your PC"; select *More info* and *Run anyway*. macOS does not open the package and names it as not verified; select *Open Anyway* under *System Settings*, *Privacy & Security*, then open the package again.
 
 What each installer sets up, how to verify the result and how to uninstall is described in [Installation and operation](docs/installation.md). Other Linux distributions can use the release archive `BazecorTray-<version>-linux-<arch>.zip`, which contains the binary and a `Makefile` for `sudo make install`.
 
