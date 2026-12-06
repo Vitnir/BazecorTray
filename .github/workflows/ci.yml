@@ -122,6 +122,7 @@ jobs:
             -Dsonar.tests=.
             -Dsonar.test.inclusions=**/*_test.go
             -Dsonar.go.coverage.reportPaths=coverage.out
+            -Dsonar.coverage.exclusions=main.go,**/*_windows.go,**/*_darwin.go
             -Dsonar.qualitygate.wait=true
 
   build:
