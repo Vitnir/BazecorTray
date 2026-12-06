@@ -69,7 +69,7 @@ The `main` branch is protected by the repository ruleset `Protect main`. It enfo
 | Rule | Consequence |
 | --- | --- |
 | Pull request required | Every change reaches `main` through a pull request. |
-| Status checks must pass | The `CI` workflow (conventions, `gofmt`, `go vet`, tests and the build for all targets) must succeed on the latest commit. |
+| Status checks must pass | The `CI` workflow (conventions, `gofmt`, `go vet`, tests, `govulncheck`, SonarQube and the build for all targets) must succeed on the latest commit. |
 | Approval by the code owner | Every pull request needs an approving review from the code owner defined in `.github/CODEOWNERS` (`@Vitnir`). |
 | Stale approvals are dismissed | New commits after an approval require a new review. |
 | Conversations must be resolved | Open review threads block the merge. |
@@ -97,6 +97,10 @@ git push origin HEAD:refs/heads/fix/<name>
 ```
 
 and opens a pull request from that branch, which references the original one. Authorship of the commits is preserved. The original pull request is closed once the new one is merged.
+
+## Dependency updates
+
+Dependabot checks the Go modules, the build tools in `tools/` and the GitHub Actions once a week and opens a pull request for each outdated dependency. The commit prefix decides about a release: updates of runtime dependencies use `fix(deps)` and produce a patch release, updates of build tools (`build(deps)`) and actions (`ci(deps)`) produce none. Dependabot pull requests use branch names starting with `dependabot/`; the `Conventions` check accepts them only from Dependabot. The `SonarQube` job is skipped for them, because GitHub grants Dependabot workflows no OIDC token; `govulncheck` and the build still run.
 
 ## Documentation
 

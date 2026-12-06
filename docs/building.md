@@ -90,8 +90,8 @@ Releases are built and published by GitHub Actions without manual steps. Three w
 | Workflow | Trigger | Task |
 | --- | --- | --- |
 | `build.yml` | Called by the other two workflows | Builds all targets and uploads one ZIP archive per target as a workflow artifact |
-| `ci.yml` | Pull request to `main` | Checks branch name and commit messages, runs `gofmt` and `go vet`, runs the tests with coverage, analyzes the pull request with SonarQube Cloud (see [Code analysis](#code-analysis)) and builds all targets with version `0.0.0-pr.<number>` |
-| `release.yml` | Push to `main`, that is, every merged pull request | Determines the version, builds all targets, analyzes `main` with SonarQube Cloud and publishes a release if required |
+| `ci.yml` | Pull request to `main` | Checks branch name and commit messages, runs `gofmt` and `go vet`, runs the tests with coverage, checks for known vulnerabilities with `govulncheck`, analyzes the pull request with SonarQube Cloud (see [Code analysis](#code-analysis)) and builds all targets with version `0.0.0-pr.<number>` |
+| `release.yml` | Push to `main`, that is, every merged pull request | Determines the version, builds all targets, analyzes `main` with SonarQube Cloud and publishes a release with build provenance attestations if required |
 
 ```mermaid
 flowchart LR
@@ -136,11 +136,21 @@ Each release contains the following files. `checksums.txt` lists the SHA-256 che
 | `BazecorTray-<version>-windows-amd64.zip` | `windows-latest` | Binary `BazecorTray.exe` with version information |
 | `BazecorTray-<version>-windows-amd64-setup.exe` | same job, with Inno Setup and `packaging/windows/BazecorTray.iss` | Setup program for all users |
 
-The build tools nfpm and goversioninfo are pinned with checksums in `tools/go.mod` and `tools/go.sum`, a separate module that does not affect the dependencies of BazecorTray. Inno Setup 6 is preinstalled on the GitHub-hosted Windows runners.
+The build tools nfpm, goversioninfo and govulncheck are pinned with checksums in `tools/go.mod` and `tools/go.sum`, a separate module that does not affect the dependencies of BazecorTray. Inno Setup 6 is preinstalled on the GitHub-hosted Windows runners.
 
 Every archive and package also contains `LICENSE` and `NOTICE`, as required by the Apache License 2.0 for redistribution. Installers are not code-signed; see [Installation and operation](installation.md) for the resulting warnings.
 
 The Go version is read from `go.mod` (`go-version-file: go.mod`), so `go.mod` is the only place where it is maintained. `CGO_ENABLED` is set explicitly per target: `0` for Linux and Windows, `1` for macOS. For macOS the explicit value is required, because Go disables cgo when cross-compiling, which applies to `darwin-amd64` on the Apple silicon runner.
+
+### Provenance and immutability
+
+Before publishing, the job `Publish release` creates a signed build provenance attestation for every file with `actions/attest-build-provenance`. The attestation is signed through Sigstore with the OIDC identity of the workflow and records repository, workflow, commit and file checksum. `gh attestation verify <file> -R Vitnir/BazecorTray` checks it; see [`SECURITY.md`](../SECURITY.md#verifying-a-release).
+
+The repository has immutable releases enabled: once published, the files of a release and its tag cannot be changed or replaced.
+
+### Vulnerability check
+
+The job `Vulnerabilities` in `ci.yml` runs `govulncheck` for the Linux and Windows builds. It reports only vulnerabilities in functions that BazecorTray calls directly or indirectly, and fails the pull request if one is found. The macOS build is not part of this check, because analyzing it requires cgo with the macOS SDK; it shares all Go dependencies with the other builds except the platform-specific files of `fyne.io/systray` and `go.bug.st/serial`. In addition, Dependabot alerts report known vulnerabilities in all dependencies (see [`CONTRIBUTING.md`](../CONTRIBUTING.md#dependency-updates)).
 
 ### Code analysis
 

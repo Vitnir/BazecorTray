@@ -25,6 +25,7 @@ jobs:
         env:
           BRANCH: ${{ github.head_ref }}
           PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
         run: scripts/check-conventions.sh "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}"
 
   lint:
@@ -70,13 +71,40 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  # Reports known vulnerabilities in the code paths BazecorTray actually calls,
+  # for the Linux and Windows builds. govulncheck is pinned in tools/go.mod.
+  vulnerabilities:
+    name: Vulnerabilities
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      - name: govulncheck
+        run: |
+          go build -modfile=tools/go.mod -o "$RUNNER_TEMP/govulncheck" golang.org/x/vuln/cmd/govulncheck
+          for os in linux windows; do
+            echo "::group::GOOS=$os"
+            GOOS="$os" CGO_ENABLED=0 "$RUNNER_TEMP/govulncheck" ./...
+            echo "::endgroup::"
+          done
+
   # Analyzes the pull request with SonarQube Cloud and fails if the quality
   # gate fails. Authentication uses secretless analysis (OIDC). GitHub does not
   # grant the OIDC permission to pull requests from forks, so these are not
   # analyzed; see CONTRIBUTING.md, section "Pull requests from forks".
+  # Dependabot pull requests get no OIDC token either. They only change
+  # dependency versions, which govulncheck and the build cover; the job is
+  # skipped for them.
   sonarqube:
     name: SonarQube
     needs: test
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     permissions:
       contents: read

@@ -4,16 +4,27 @@
 #   - every commit subject and the pull request title follow Conventional Commits
 #   - breaking/ branches contain a breaking change, fix/ and feat/ branches do not
 #
-# Usage: BRANCH=<head ref> PR_TITLE=<title> scripts/check-conventions.sh <base-sha> <head-sha>
+# Pull requests by Dependabot (PR_AUTHOR=dependabot[bot]) use Dependabot's own
+# branch names (dependabot/...) and may exceed the subject length, because
+# Dependabot names the full module path.
+#
+# Usage: BRANCH=<head ref> PR_TITLE=<title> [PR_AUTHOR=<login>] scripts/check-conventions.sh <base-sha> <head-sha>
 set -euo pipefail
 
 base="$1"
 head="$2"
 branch="${BRANCH:?BRANCH is not set}"
 title="${PR_TITLE:-}"
+author="${PR_AUTHOR:-}"
 
 types='feat|fix|perf|refactor|style|docs|test|build|ci|chore|revert'
-subject_re="^(${types})(\([a-z0-9._/-]+\))?(!)?: [^ ].{0,70}$"
+max_description='{0,70}'
+branch_re='^(fix|feat|breaking)/[a-z0-9._-]+$'
+if [[ "$author" == "dependabot[bot]" ]]; then
+  max_description='*'
+  branch_re='^dependabot/[A-Za-z0-9._/-]+$'
+fi
+subject_re="^(${types})(\([a-z0-9._/-]+\))?(!)?: [^ ].${max_description}$"
 failed=0
 
 fail() {
@@ -21,7 +32,7 @@ fail() {
   failed=1
 }
 
-if [[ ! "$branch" =~ ^(fix|feat|breaking)/[a-z0-9._-]+$ ]]; then
+if [[ ! "$branch" =~ $branch_re ]]; then
   fail "Branch '${branch}' does not match fix/<name>, feat/<name> or breaking/<name> (lowercase, digits, '.', '_', '-')."
 fi
 
@@ -50,7 +61,7 @@ case "$branch" in
   breaking/*)
     ((has_breaking)) || fail "Branch '${branch}' contains no breaking change. Mark it with '<type>!:' or a 'BREAKING CHANGE:' footer, or use a fix/ or feat/ branch."
     ;;
-  fix/* | feat/*)
+  fix/* | feat/* | dependabot/*)
     ((has_breaking == 0)) || fail "Branch '${branch}' contains a breaking change. Use a breaking/ branch."
     ;;
 esac
