@@ -69,12 +69,14 @@ The `main` branch is protected by the repository ruleset `Protect main`. It enfo
 | Rule | Consequence |
 | --- | --- |
 | Pull request required | Every change reaches `main` through a pull request. |
-| Status checks must pass | The `CI` workflow (conventions, `gofmt`, `go vet` and the build for all targets) must succeed on the latest commit. |
+| Status checks must pass | The `CI` workflow (conventions, `gofmt`, `go vet`, tests and the build for all targets) must succeed on the latest commit. |
 | Approval by the code owner | Every pull request needs an approving review from the code owner defined in `.github/CODEOWNERS` (`@Vitnir`). |
 | Stale approvals are dismissed | New commits after an approval require a new review. |
 | Conversations must be resolved | Open review threads block the merge. |
 | Linear history | Pull requests are merged by squash or rebase. Merge commits are rejected. |
 | Force pushes and deletion blocked | `main` cannot be rewritten or deleted. |
+
+SonarQube Cloud analyzes every pull request and reports the result of its quality gate as a check. New code needs at least 80 % test coverage; see [Code analysis](docs/building.md#code-analysis).
 
 GitHub does not allow authors to approve their own pull requests. Pull requests opened by the maintainer are therefore merged through the repository administrator bypass, which the ruleset grants for pull requests only. The maintainer reviews these changes against the same criteria before merging.
 

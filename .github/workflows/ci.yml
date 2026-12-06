@@ -16,7 +16,7 @@ jobs:
     name: Conventions
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha }}
@@ -31,9 +31,9 @@ jobs:
     name: Lint
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
 
@@ -53,9 +53,53 @@ jobs:
       - name: go vet
         run: go vet ./...
 
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      - name: Install tray libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgtk-3-dev libayatana-appindicator3-dev
+
+      - name: go test
+        run: go test -race -covermode=atomic -coverprofile=coverage.out ./...
+
+      # This workflow has no access to secrets, also for pull requests from
+      # forks. The SonarQube workflow (sonarqube.yml) runs afterwards in the
+      # context of this repository and analyzes the data collected here.
+      - name: Collect data for the SonarQube analysis
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          mkdir sonar-input
+          mv coverage.out sonar-input/
+          printf '%s' "$PR_NUMBER" > sonar-input/pr-number
+          printf '%s' "$HEAD_SHA" > sonar-input/head-sha
+          printf '%s' "$HEAD_REF" > sonar-input/head-ref
+          printf '%s' "$BASE_REF" > sonar-input/base-ref
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sonar-input
+          path: sonar-input/
+          if-no-files-found: error
+          retention-days: 1
+
   build:
     name: Build
-    needs: [conventions, lint]
+    needs: [conventions, lint, test]
     uses: ./.github/workflows/build.yml
     with:
       version: 0.0.0-pr.${{ github.event.pull_request.number }}
