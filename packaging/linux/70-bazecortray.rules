@@ -1,0 +1,8 @@
+# Grants the user who is logged in at the local seat access to the serial
+# interface of Dygma keyboards, without membership in the dialout group.
+# The file name must sort before 73-seat-late.rules, which applies uaccess.
+
+# Dygma Defy and current Raise firmware
+SUBSYSTEM=="tty", ATTRS{idVendor}=="35ef", TAG+="uaccess"
+# Dygma Raise with earlier firmware
+SUBSYSTEM=="tty", ATTRS{idVendor}=="1209", ATTRS{idProduct}=="2201", TAG+="uaccess"
