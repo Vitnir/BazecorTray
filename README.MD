@@ -29,7 +29,7 @@ Every [release](https://github.com/Vitnir/BazecorTray/releases/latest) contains 
 | Windows 10 and 11 (x64) | `BazecorTray-<version>-windows-amd64-setup.exe` | Open the file and follow the setup |
 | macOS 12 or newer (Apple silicon and Intel) | `BazecorTray-<version>-macos-universal.pkg` | Open the file and follow the installer |
 
-`<arch>` is `amd64` or `arm64`. `checksums.txt` in the release lists the SHA-256 checksum of every file.
+`<arch>` is `amd64` or `arm64`. `checksums.txt` in the release lists the SHA-256 checksum of every file, and every file carries a signed build provenance attestation; see [Verifying a release](SECURITY.md#verifying-a-release).
 
 The installers are not signed with a code signing certificate. On the first start, Windows SmartScreen shows "Windows protected your PC"; select *More info* and *Run anyway*. macOS does not open the package and names it as not verified; select *Open Anyway* under *System Settings*, *Privacy & Security*, then open the package again.
 
@@ -105,13 +105,14 @@ If the configuration file is missing or a profile is not present, the defaults f
 
 ## Bug reports and feature requests
 
-Report problems and suggestions as [issues](https://github.com/Vitnir/BazecorTray/issues). For bugs, include the operating system, the keyboard model, the BazecorTray version (`bazecortray --version` or the tray menu) and, on Linux, the output of `journalctl --user -u bazecortray.service -n 50`.
+Report problems and suggestions as [issues](https://github.com/Vitnir/BazecorTray/issues). Report security vulnerabilities privately as described in the [security policy](SECURITY.md). For bugs, include the operating system, the keyboard model, the BazecorTray version (`bazecortray --version` or the tray menu) and, on Linux, the output of `journalctl --user -u bazecortray.service -n 50`.
 
 ## Documentation
 
 - [Architecture](docs/architecture.md): components, startup sequence, port detection, serial protocol and error handling.
 - [Installation and operation](docs/installation.md): what the installers set up on each platform, verification, updates, troubleshooting and removal.
 - [Building and releasing](docs/building.md): build dependencies per platform, macOS app bundle and the release workflow.
+- [Security policy](SECURITY.md): reporting vulnerabilities and verifying releases.
 - [Contributing](CONTRIBUTING.md): pull request process, review rules, documentation standard and policy on AI-generated contributions.
 
 ## License
