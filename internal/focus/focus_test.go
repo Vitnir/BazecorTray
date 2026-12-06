@@ -218,7 +218,7 @@ func TestDisplayText(t *testing.T) {
 		{"v2.2.1", 40, "v2.2.1"},
 		{"v2.2.1\nsecond line", 40, "v2.2.1"},
 		{"v2\x1b[31m.2", 40, "v2[31m.2"},             // escape character removed
-		{"v2‮1.2.2", 40, "v21.2.2"},                  // right-to-left override removed
+		{"v2\u202e1.2.2", 40, "v21.2.2"},                  // right-to-left override removed
 		{"  padded  ", 40, "padded"},                 // surrounding spaces trimmed
 		{strings.Repeat("a", 50), 10, "aaaaaaaaaa…"}, // shortened
 		{"", 10, ""},
