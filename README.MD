@@ -105,6 +105,7 @@ If the configuration file is missing or a profile is not present, the defaults f
 - [Architecture](docs/architecture.md): components, startup sequence, port detection, serial protocol and error handling.
 - [Linux service runbook](docs/linux-service.md): installing, verifying, updating and removing the systemd user service.
 - [Building and releasing](docs/building.md): build dependencies per platform, macOS app bundle and the release workflow.
+- [Contributing](CONTRIBUTING.md): pull request process, review rules, documentation standard and policy on AI-generated contributions.
 
 ## License
 
