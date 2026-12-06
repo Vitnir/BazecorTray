@@ -20,11 +20,25 @@ BazecorTray is a system tray application for Windows, macOS and Linux that switc
 
 ## Installation
 
-Every [release](https://github.com/Vitnir/BazecorTray/releases/latest) contains an installer for each platform. The installers install BazecorTray for all users of the computer and start it automatically at every login. The settings stay per user (see [Configuration](#configuration)).
+BazecorTray is installed for all users of the computer and starts automatically at every login. The settings stay per user (see [Configuration](#configuration)).
+
+### Fedora
+
+On Fedora, BazecorTray is available from a package repository, so nothing has to be downloaded manually:
+
+```bash
+sudo dnf copr enable vitnir/bazecortray
+sudo dnf install bazecortray
+```
+
+`dnf` verifies the signature of the package, and new versions arrive with the regular system update (`sudo dnf upgrade`). BazecorTray starts at the next login; to start it right away, run `systemctl --user start bazecortray.service`.
+
+### Other platforms
+
+Every [release](https://github.com/Vitnir/BazecorTray/releases/latest) contains an installer for each platform:
 
 | Platform | File | Installation |
 | --- | --- | --- |
-| Fedora (recommended) | [COPR repository](https://copr.fedorainfracloud.org/coprs/vitnir/bazecortray/) | `sudo dnf copr enable vitnir/bazecortray` and `sudo dnf install bazecortray`; updates arrive with `sudo dnf upgrade` |
 | openSUSE and other RPM-based distributions | `BazecorTray-<version>-linux-<arch>.rpm` | Open the file, or run `sudo dnf install ./BazecorTray-<version>-linux-amd64.rpm` |
 | Debian, Ubuntu and derivatives | `BazecorTray-<version>-linux-<arch>.deb` | Open the file, or run `sudo apt install ./BazecorTray-<version>-linux-amd64.deb` |
 | Windows 10 and 11 (x64) | `BazecorTray-<version>-windows-amd64-setup.exe` | Open the file and follow the setup |
