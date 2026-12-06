@@ -18,6 +18,8 @@
   <string>@VERSION@</string>
   <key>CFBundleVersion</key>
   <string>@VERSION@</string>
+  <key>NSHumanReadableCopyright</key>
+  <string>Copyright 2025 Lars Faier</string>
   <key>LSMinimumSystemVersion</key>
   <string>12.0</string>
   <!-- Menu bar application: no Dock icon, no main window. -->
