@@ -15,8 +15,9 @@ The `.rpm` and `.deb` packages and `sudo make install` install the same files. T
 | Binary | `/usr/bin/bazecortray` | `/usr/local/bin/bazecortray` | Tray application |
 | systemd user unit | `/usr/lib/systemd/user/bazecortray.service` | `/usr/local/lib/systemd/user/bazecortray.service` | Starts BazecorTray in every graphical session |
 | udev rule | `/usr/lib/udev/rules.d/70-bazecortray.rules` | `/etc/udev/rules.d/70-bazecortray.rules` | Grants the logged-in user access to Dygma keyboards |
-| Desktop entry | `/usr/share/applications/bazecortray.desktop` | `/usr/local/share/applications/bazecortray.desktop` | Application menu entry to start BazecorTray manually |
-| Icon | `/usr/share/pixmaps/bazecortray.png` | `/usr/local/share/pixmaps/bazecortray.png` | Icon of the menu entry |
+| Desktop entry | `/usr/share/applications/de.faier.bazecortray.desktop` | `/usr/local/share/applications/de.faier.bazecortray.desktop` | Application menu entry to start BazecorTray manually |
+| Icons | `/usr/share/icons/hicolor/<size>/apps/bazecortray.png` | `/usr/local/share/icons/hicolor/<size>/apps/bazecortray.png` | Icon in the sizes 48, 128, 256 and 512 pixels |
+| AppStream metadata | `/usr/share/metainfo/de.faier.bazecortray.metainfo.xml` | `/usr/local/share/metainfo/de.faier.bazecortray.metainfo.xml` | Description, license and links shown by KDE Discover and GNOME Software |
 
 The udev rule must be installed under `/etc` with `make install`, because udev does not read rules from `/usr/local`.
 
@@ -143,11 +144,13 @@ The setup program `BazecorTray-<version>-windows-amd64-setup.exe` is built with 
 | Program files | `C:\Program Files\BazecorTray\` (`BazecorTray.exe`, `LICENSE`, `NOTICE`, `README.md`) |
 | Start menu entry | *All apps*, `BazecorTray` |
 | Autostart for all users | Registry value `BazecorTray` under `HKEY_LOCAL_MACHINE\Software\Microsoft\Windows\CurrentVersion\Run` |
-| Uninstaller | *Settings*, *Apps*, *Installed apps*, `BazecorTray` |
+| Uninstaller | *Settings*, *Apps*, *Installed apps*, `BazecorTray`, publisher `Lars Faier` |
 
 At the end of the setup, *Start BazecorTray now* starts the application for the user who ran the setup. Other users get it at their next sign-in.
 
-The setup program is not signed. SmartScreen shows "Windows protected your PC" on the first start; select *More info* and *Run anyway*.
+`BazecorTray.exe` and the setup program carry version information: *Properties*, *Details* shows product name, version, company `Lars Faier` and copyright.
+
+The setup program is not signed. SmartScreen shows "Windows protected your PC" with publisher *Unknown* on the first start, because Windows reads the publisher only from a code signature; select *More info* and *Run anyway*.
 
 **Update:** Run the setup program of the newer version. It closes a running instance, replaces the files and keeps the autostart entry.
 
@@ -167,7 +170,9 @@ The installer package `BazecorTray-<version>-macos-universal.pkg` contains a uni
 
 The LaunchAgent starts BazecorTray in the session of every user at login and restarts it after a crash, but not after *Quit*. After the installation, the package starts BazecorTray for the user who is logged in at the console. BazecorTray appears only in the menu bar, not in the Dock.
 
-The package is not signed. macOS reports that it cannot be opened because it is from an unidentified developer. Open it with right-click and *Open*, or select *Open Anyway* under *System Settings*, *Privacy & Security*.
+The installer shows a welcome page, the installation and a conclusion page with the uninstall command.
+
+The package is not signed. macOS does not open it and names it as not verified. Select *Open Anyway* under *System Settings*, *Privacy & Security*, confirm with the administrator password, and open the package again.
 
 **Update:** Open the package of the newer version. It stops the running instance of the logged-in user, replaces the application and starts it again.
 
