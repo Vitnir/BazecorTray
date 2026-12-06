@@ -133,3 +133,24 @@ jobs:
             --title "$TAG" \
             --notes-file release-notes.md \
             --latest
+
+  # Starts the build of the new release in the Fedora COPR repository
+  # vitnir/bazecortray. The webhook URL contains a token and is stored as the
+  # repository secret COPR_WEBHOOK_URL; it can only trigger a rebuild.
+  copr:
+    name: Trigger COPR build
+    needs: [version, release]
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Call COPR webhook
+        env:
+          COPR_WEBHOOK_URL: ${{ secrets.COPR_WEBHOOK_URL }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          if [[ -z "$COPR_WEBHOOK_URL" ]]; then
+            echo "::warning::COPR_WEBHOOK_URL is not set; the COPR repository is not updated."
+            exit 0
+          fi
+          curl -fsS --retry 3 -X POST "$COPR_WEBHOOK_URL" > /dev/null
+          echo "COPR build triggered for v${VERSION}"

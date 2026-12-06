@@ -13,6 +13,7 @@ UNITDIR  ?= $(PREFIX)/lib/systemd/user
 APPDIR   ?= $(PREFIX)/share/applications
 ICONDIR  ?= $(PREFIX)/share/icons/hicolor
 METADIR  ?= $(PREFIX)/share/metainfo
+MANDIR   ?= $(PREFIX)/share/man/man1
 # udev reads rules only from /etc and /usr/lib, not from /usr/local.
 UDEVDIR  ?= /etc/udev/rules.d
 DESTDIR  ?=
@@ -33,9 +34,11 @@ SRCDIR   := $(if $(wildcard packaging/linux),packaging/linux,.)
 ASSETDIR := $(if $(wildcard packaging/assets),packaging/assets,.)
 GO_SRC   := $(wildcard *.go go.mod go.sum internal/*/*.go)
 
-# Linux binaries need no C libraries; build them without cgo.
+# Linux binaries need no C libraries; build them without cgo and as
+# position-independent executable for full ASLR.
 ifeq ($(shell uname -s),Linux)
 export CGO_ENABLED ?= 0
+BUILDMODE := -buildmode=pie
 endif
 
 .PHONY: all test lint check install uninstall clean
@@ -43,7 +46,7 @@ endif
 all: $(BIN)
 
 $(BIN): $(GO_SRC)
-	go build -trimpath -ldflags "-s -w -X main.appVersion=$(VERSION)" -o $@ .
+	go build $(BUILDMODE) -trimpath -ldflags "-s -w -X main.appVersion=$(VERSION)" -o $@ .
 
 test:
 	go test -race ./...
@@ -65,6 +68,7 @@ install:
 	install -Dm644 $(BIN).metainfo.tmp $(DESTDIR)$(METADIR)/$(APPID).metainfo.xml
 	rm -f $(BIN).service.tmp $(BIN).metainfo.tmp
 	install -Dm644 $(SRCDIR)/70-bazecortray.rules $(DESTDIR)$(UDEVDIR)/70-bazecortray.rules
+	install -Dm644 $(SRCDIR)/bazecortray.1 $(DESTDIR)$(MANDIR)/bazecortray.1
 	install -Dm644 $(SRCDIR)/$(APPID).desktop $(DESTDIR)$(APPDIR)/$(APPID).desktop
 	$(foreach s,$(ICONSIZES),install -Dm644 $(ASSETDIR)/icon-$(s).png $(DESTDIR)$(ICONDIR)/$(s)x$(s)/apps/bazecortray.png;)
 ifeq ($(DESTDIR),)
@@ -88,6 +92,7 @@ endif
 	      $(DESTDIR)$(UDEVDIR)/70-bazecortray.rules \
 	      $(DESTDIR)$(APPDIR)/$(APPID).desktop \
 	      $(DESTDIR)$(METADIR)/$(APPID).metainfo.xml \
+	      $(DESTDIR)$(MANDIR)/bazecortray.1 \
 	      $(foreach s,$(ICONSIZES),$(DESTDIR)$(ICONDIR)/$(s)x$(s)/apps/bazecortray.png)
 ifeq ($(DESTDIR),)
 	-gtk-update-icon-cache -q -t $(ICONDIR)

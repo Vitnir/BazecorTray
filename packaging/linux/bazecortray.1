@@ -1,0 +1,49 @@
+.TH BAZECORTRAY 1 "2026-12-06" "BazecorTray" "User Commands"
+.SH NAME
+bazecortray \- switch the layer of a Dygma keyboard from the system tray
+.SH SYNOPSIS
+.B bazecortray
+[\fB\-\-check\fR | \fB\-\-setup\fR | \fB\-\-version\fR]
+.SH DESCRIPTION
+.B bazecortray
+places an icon in the system tray and switches the active layer of a Dygma
+keyboard (Raise, Defy) over its USB serial interface. Without options it
+starts the tray application. The installed packages start it automatically in
+the graphical session of every user through the systemd user unit
+.BR bazecortray.service .
+.PP
+Only one instance runs per user session; a second start exits with status 0.
+.SH OPTIONS
+.TP
+.B \-\-check
+Send the
+.B version
+command to the keyboard, print the reply and exit.
+.TP
+.B \-\-setup
+List the serial ports, ask for one and store it in the configuration file.
+.TP
+.B \-\-version
+Print the version of BazecorTray and exit.
+.SH FILES
+.TP
+.I $XDG_CONFIG_HOME/bazecortray/config.json
+Configuration: serial port and default layer per operating system. Without
+.BR XDG_CONFIG_HOME ,
+the file is
+.IR ~/.config/bazecortray/config.json .
+The tray menu entry
+.B Edit Configuration\&...
+opens it in the editor of the desktop.
+.SH EXIT STATUS
+.B \-\-check
+exits with 0 if the keyboard answered and 1 otherwise.
+.B \-\-setup
+exits with 1 if no port exists, the input is invalid or the file cannot be saved.
+.SH SEE ALSO
+.BR systemctl (1),
+.BR journalctl (1)
+.PP
+Documentation: https://github.com/Vitnir/BazecorTray
+.SH AUTHOR
+Lars Faier

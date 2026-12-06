@@ -24,7 +24,8 @@ Every [release](https://github.com/Vitnir/BazecorTray/releases/latest) contains 
 
 | Platform | File | Installation |
 | --- | --- | --- |
-| Fedora, openSUSE and other RPM-based distributions | `BazecorTray-<version>-linux-<arch>.rpm` | Open the file, or run `sudo dnf install ./BazecorTray-<version>-linux-amd64.rpm` |
+| Fedora (recommended) | [COPR repository](https://copr.fedorainfracloud.org/coprs/vitnir/bazecortray/) | `sudo dnf copr enable vitnir/bazecortray` and `sudo dnf install bazecortray`; updates arrive with `sudo dnf upgrade` |
+| openSUSE and other RPM-based distributions | `BazecorTray-<version>-linux-<arch>.rpm` | Open the file, or run `sudo dnf install ./BazecorTray-<version>-linux-amd64.rpm` |
 | Debian, Ubuntu and derivatives | `BazecorTray-<version>-linux-<arch>.deb` | Open the file, or run `sudo apt install ./BazecorTray-<version>-linux-amd64.deb` |
 | Windows 10 and 11 (x64) | `BazecorTray-<version>-windows-amd64-setup.exe` | Open the file and follow the setup |
 | macOS 12 or newer (Apple silicon and Intel) | `BazecorTray-<version>-macos-universal.pkg` | Open the file and follow the installer |

@@ -30,6 +30,9 @@ contents:
   - src: ./70-bazecortray.rules
     dst: /usr/lib/udev/rules.d/70-bazecortray.rules
     file_info: { mode: 0644 }
+  - src: ./bazecortray.1
+    dst: /usr/share/man/man1/bazecortray.1
+    file_info: { mode: 0644 }
   - src: ./de.faier.bazecortray.desktop
     dst: /usr/share/applications/de.faier.bazecortray.desktop
     file_info: { mode: 0644 }

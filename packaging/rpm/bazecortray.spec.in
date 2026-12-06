@@ -1,0 +1,81 @@
+# RPM spec for the Fedora COPR repository vitnir/bazecortray.
+# .copr/Makefile replaces @VERSION@ and @DATE@ with the latest GitHub release.
+#
+# The package contains the Linux release archive that the GitHub release
+# workflow built and attested; it is installed with the Makefile from that
+# archive.
+
+%global debug_package %{nil}
+%global _missing_build_ids_terminate_build 0
+%ifarch x86_64
+%global goarch amd64
+%else
+%global goarch arm64
+%endif
+%global archive BazecorTray-%{version}-linux-%{goarch}
+
+Name:           bazecortray
+Version:        @VERSION@
+Release:        1%{?dist}
+Summary:        Switch the layer of a Dygma keyboard from the system tray
+License:        Apache-2.0
+URL:            https://github.com/Vitnir/BazecorTray
+Source0:        %{url}/releases/download/v%{version}/BazecorTray-%{version}-linux-amd64.zip
+Source1:        %{url}/releases/download/v%{version}/BazecorTray-%{version}-linux-arm64.zip
+ExclusiveArch:  x86_64 aarch64
+
+BuildRequires:  make
+BuildRequires:  unzip
+BuildRequires:  systemd-rpm-macros
+BuildRequires:  desktop-file-utils
+BuildRequires:  appstream
+
+%description
+BazecorTray switches the active layer of a Dygma keyboard (Raise, Defy) with
+one click in the system tray. It talks to the keyboard over its USB serial
+interface and starts automatically in the graphical session of every user.
+
+%prep
+%setup -q -c -T
+%ifarch x86_64
+unzip -q %{SOURCE0}
+%else
+unzip -q %{SOURCE1}
+%endif
+
+%build
+# The archive contains the prebuilt, statically linked binary.
+
+%install
+%make_install -C %{archive} PREFIX=%{_prefix} UDEVDIR=%{_udevrulesdir}
+
+%check
+desktop-file-validate %{buildroot}%{_datadir}/applications/de.faier.bazecortray.desktop
+appstreamcli validate --no-net %{buildroot}%{_metainfodir}/de.faier.bazecortray.metainfo.xml
+
+%post
+# Apply the udev rule to keyboards that are already connected.
+udevadm trigger --subsystem-match=tty --action=change >/dev/null 2>&1 || :
+if [ $1 -eq 1 ]; then
+  systemctl --global enable bazecortray.service >/dev/null 2>&1 || :
+fi
+
+%preun
+if [ $1 -eq 0 ]; then
+  systemctl --global disable bazecortray.service >/dev/null 2>&1 || :
+fi
+
+%files
+%license %{archive}/LICENSE %{archive}/NOTICE
+%doc %{archive}/README.MD
+%{_bindir}/bazecortray
+%{_userunitdir}/bazecortray.service
+%{_udevrulesdir}/70-bazecortray.rules
+%{_mandir}/man1/bazecortray.1*
+%{_datadir}/applications/de.faier.bazecortray.desktop
+%{_datadir}/icons/hicolor/*/apps/bazecortray.png
+%{_metainfodir}/de.faier.bazecortray.metainfo.xml
+
+%changelog
+* @DATE@ Lars Faier <49677342+Vitnir@users.noreply.github.com> - @VERSION@-1
+- Release @VERSION@: https://github.com/Vitnir/BazecorTray/releases/tag/v@VERSION@
