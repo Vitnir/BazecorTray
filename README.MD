@@ -103,6 +103,10 @@ Example:
 
 If the configuration file is missing or a profile is not present, the defaults from the table apply.
 
+## Bug reports and feature requests
+
+Report problems and suggestions as [issues](https://github.com/Vitnir/BazecorTray/issues). For bugs, include the operating system, the keyboard model, the BazecorTray version (`bazecortray --version` or the tray menu) and, on Linux, the output of `journalctl --user -u bazecortray.service -n 50`.
+
 ## Documentation
 
 - [Architecture](docs/architecture.md): components, startup sequence, port detection, serial protocol and error handling.
