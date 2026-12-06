@@ -14,7 +14,7 @@ The code is split into the tray integration in `main.go` and four packages under
 | `internal/focus` | Focus protocol client: sending commands, reading and limiting replies, preparing device text for display |
 | `internal/instance` | Single-instance lock per user session |
 
-The tray user interface is provided by `github.com/getlantern/systray`. On Linux the library uses libayatana-appindicator, which exposes the icon via the StatusNotifierItem D-Bus protocol. On macOS it uses Cocoa, on Windows the notification area API. Serial ports are opened with `go.bug.st/serial` and listed with its `enumerator` package.
+The tray user interface is provided by `fyne.io/systray`. On Linux the library registers the icon and its menu directly over D-Bus with the StatusNotifierItem and DBusMenu protocols, without GTK or other C libraries. On macOS it uses Cocoa, on Windows the notification area API. Serial ports are opened with `go.bug.st/serial` and listed with its `enumerator` package.
 
 ```mermaid
 flowchart LR

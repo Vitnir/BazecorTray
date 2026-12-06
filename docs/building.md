@@ -10,9 +10,9 @@ Whether cgo is required depends on the platform:
 
 | Platform | cgo | Reason |
 | --- | --- | --- |
-| Linux | required | `getlantern/systray` links GTK 3 and libayatana-appindicator through `pkg-config`. |
-| macOS | required | `getlantern/systray` uses Cocoa; the port enumerator of `go.bug.st/serial` uses IOKit. |
-| Windows | not required | Both libraries use the Win32 API directly. |
+| Linux | not used | `fyne.io/systray` talks D-Bus in Go; `go.bug.st/serial` reads the port list from `/sys`. The binary is statically linked. |
+| macOS | required | `fyne.io/systray` uses Cocoa; the port enumerator of `go.bug.st/serial` uses IOKit. |
+| Windows | not used | Both libraries use the Win32 API directly. |
 
 ## Images
 
@@ -39,29 +39,13 @@ Builds without this flag report `dev`.
 
 ## Linux
 
-Install the build dependencies:
+Only Go is required:
 
 ```bash
-# Fedora
-sudo dnf install golang gcc pkgconf-pkg-config gtk3-devel libayatana-appindicator-gtk3-devel
-
-# Debian, Ubuntu
-sudo apt-get install golang gcc pkg-config libgtk-3-dev libayatana-appindicator3-dev
+CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o bazecortray .
 ```
 
-Build:
-
-```bash
-go build -trimpath -ldflags="-s -w" -o bazecortray .
-```
-
-`-s -w` removes the symbol table and debug information and reduces the binary size. The compiler emits a deprecation warning for `app_indicator_new` from libayatana-appindicator; the warning does not affect the build.
-
-Distributions that only ship the older libappindicator3 can build with the `legacy_appindicator` tag, which makes `getlantern/systray` link `appindicator3-0.1` instead:
-
-```bash
-go build -tags legacy_appindicator -o bazecortray .
-```
+`CGO_ENABLED=0` produces a statically linked binary without C library dependencies. `-s -w` removes the symbol table and debug information and reduces the binary size.
 
 `make` runs the same build with the version derived from the latest tag (`git describe`). `make test`, `make lint` and `make check` run the tests, the formatting and vet checks, and the connection test. For the system-wide installation with `sudo make install`, see [Installation and operation](installation.md#linux).
 
@@ -156,7 +140,7 @@ The build tools nfpm and goversioninfo are pinned with checksums in `tools/go.mo
 
 Every archive and package also contains `LICENSE` and `NOTICE`, as required by the Apache License 2.0 for redistribution. Installers are not code-signed; see [Installation and operation](installation.md) for the resulting warnings.
 
-The Go version is read from `go.mod` (`go-version-file: go.mod`), so `go.mod` is the only place where it is maintained. `CGO_ENABLED` is set explicitly per target, because Go disables cgo when cross-compiling, which applies to `darwin-amd64` on the Apple silicon runner. The workflow does not create a macOS app bundle.
+The Go version is read from `go.mod` (`go-version-file: go.mod`), so `go.mod` is the only place where it is maintained. `CGO_ENABLED` is set explicitly per target: `0` for Linux and Windows, `1` for macOS. For macOS the explicit value is required, because Go disables cgo when cross-compiling, which applies to `darwin-amd64` on the Apple silicon runner.
 
 ### Code analysis
 

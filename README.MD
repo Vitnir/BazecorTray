@@ -16,7 +16,7 @@ BazecorTray is a system tray application for Windows, macOS and Linux that switc
 - A Dygma keyboard connected via USB.
 - A desktop environment with a system tray. On Linux the tray must support the StatusNotifierItem protocol (KDE Plasma does natively; GNOME requires the AppIndicator extension) and the session must activate `graphical-session.target`, which KDE Plasma and GNOME do.
 - Administrator rights for the installation. BazecorTray itself runs without elevated rights in the session of each user.
-- Only to build from source: Go 1.27.4 or newer, plus a C toolchain and the tray libraries on Linux and macOS. See [Building and releasing](docs/building.md).
+- Only to build from source: Go 1.27.4 or newer; on macOS also the Xcode Command Line Tools. See [Building and releasing](docs/building.md).
 
 ## Installation
 

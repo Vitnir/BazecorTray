@@ -31,7 +31,12 @@ DATE     := $(shell date -u +%Y-%m-%d)
 # tree they are in packaging/.
 SRCDIR   := $(if $(wildcard packaging/linux),packaging/linux,.)
 ASSETDIR := $(if $(wildcard packaging/assets),packaging/assets,.)
-GO_SRC   := $(wildcard *.go go.mod go.sum)
+GO_SRC   := $(wildcard *.go go.mod go.sum internal/*/*.go)
+
+# Linux binaries need no C libraries; build them without cgo.
+ifeq ($(shell uname -s),Linux)
+export CGO_ENABLED ?= 0
+endif
 
 .PHONY: all test lint check install uninstall clean
 

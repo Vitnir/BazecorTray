@@ -33,9 +33,11 @@ jobs:
     env:
       GOOS: ${{ matrix.goos }}
       GOARCH: ${{ matrix.goarch }}
-      # Linux and macOS need cgo for the tray libraries; Windows does not.
-      # Set explicitly because Go disables cgo when cross-compiling (darwin-amd64).
-      CGO_ENABLED: ${{ matrix.goos == 'windows' && '0' || '1' }}
+      # Only macOS needs cgo (Cocoa tray, IOKit port enumeration). Linux and
+      # Windows binaries are built without cgo and have no C library
+      # dependencies. Set explicitly because Go disables cgo when
+      # cross-compiling (darwin-amd64).
+      CGO_ENABLED: ${{ matrix.goos == 'darwin' && '1' || '0' }}
       VERSION: ${{ inputs.version }}
       TARGET: ${{ matrix.target }}
     steps:
@@ -44,12 +46,6 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-
-      - name: Install tray libraries
-        if: matrix.goos == 'linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libgtk-3-dev libayatana-appindicator3-dev
 
       # Replaces the checked-in icon resource with one that also carries
       # version, company and copyright (Properties > Details of the .exe).

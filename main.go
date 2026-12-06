@@ -19,7 +19,7 @@ import (
 	"BazecorTray/internal/focus"
 	"BazecorTray/internal/instance"
 
-	"github.com/getlantern/systray"
+	"fyne.io/systray"
 )
 
 //go:embed icon.png
