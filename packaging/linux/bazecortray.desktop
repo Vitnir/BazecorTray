@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=BazecorTray
+Comment=Switch the layer of a Dygma keyboard from the system tray
+Exec=bazecortray
+Icon=bazecortray
+Terminal=false
+Categories=Utility;
+StartupNotify=false

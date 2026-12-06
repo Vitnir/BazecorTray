@@ -7,7 +7,7 @@ Requisite=graphical-session.target
 
 [Service]
 Type=simple
-ExecStart=%h/.local/bin/bazecortray
+ExecStart=@BINDIR@/bazecortray
 Restart=on-failure
 RestartSec=5
 # Idles on GTK/D-Bus events only; keep it cheap and unobtrusive.
