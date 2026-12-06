@@ -52,7 +52,7 @@ Commit messages follow [Conventional Commits](https://www.conventionalcommits.or
 | `fix` | Bug fixes | patch, for example `1.4.2` → `1.4.3` |
 | `perf` | Performance improvements without behavior change | patch |
 | `feat` | New functionality | minor, for example `1.4.2` → `1.5.0` |
-| `refactor`, `docs`, `test`, `build`, `ci`, `chore`, `revert` | Changes that do not affect the shipped behavior | none |
+| `refactor`, `style`, `docs`, `test`, `build`, `ci`, `chore`, `revert` | Changes that do not affect the shipped behavior; `style` is formatting only | none |
 
 A `!` after the type or scope, or a `BREAKING CHANGE:` footer, marks a breaking change and results in a major release, for example `1.4.2` → `2.0.0`. Describe in the footer what users have to change.
 
