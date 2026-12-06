@@ -137,6 +137,8 @@ Each release contains the following files. `checksums.txt` lists the SHA-256 che
 | `BazecorTray-<version>-windows-amd64.zip` | `windows-latest` | Binary `BazecorTray.exe` |
 | `BazecorTray-<version>-windows-amd64-setup.exe` | same job, with Inno Setup and `packaging/windows/BazecorTray.iss` | Setup program for all users |
 
+The version of nfpm is pinned with checksums in `tools/go.mod` and `tools/go.sum`, a separate module that does not affect the dependencies of BazecorTray. Inno Setup 6 is preinstalled on the GitHub-hosted Windows runners.
+
 Every archive and package also contains `LICENSE` and `NOTICE`, as required by the Apache License 2.0 for redistribution. Installers are not code-signed; see [Installation and operation](installation.md) for the resulting warnings.
 
 The Go version is read from `go.mod` (`go-version-file: go.mod`), so `go.mod` is the only place where it is maintained. `CGO_ENABLED` is set explicitly per target, because Go disables cgo when cross-compiling, which applies to `darwin-amd64` on the Apple silicon runner. The workflow does not create a macOS app bundle.

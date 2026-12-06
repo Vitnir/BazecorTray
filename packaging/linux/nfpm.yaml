@@ -1,6 +1,7 @@
 # nfpm configuration for the .rpm and .deb packages.
-# Used by .github/workflows/build.yml with the environment variables
-# VERSION, ARCH (amd64 or arm64) and PKGROOT (directory with the files below).
+# Used by .github/workflows/build.yml with the environment variables VERSION
+# and ARCH (amd64 or arm64). nfpm runs in a directory that contains the files
+# listed under contents and scripts; source paths are relative to it.
 name: bazecortray
 version: ${VERSION}
 version_schema: semver
@@ -27,28 +28,28 @@ overrides:
       - libayatana-appindicator3-1
 
 contents:
-  - src: ${PKGROOT}/bazecortray
+  - src: ./bazecortray
     dst: /usr/bin/bazecortray
     file_info: { mode: 0755 }
-  - src: ${PKGROOT}/bazecortray.service
+  - src: ./bazecortray.service
     dst: /usr/lib/systemd/user/bazecortray.service
     file_info: { mode: 0644 }
-  - src: ${PKGROOT}/70-bazecortray.rules
+  - src: ./70-bazecortray.rules
     dst: /usr/lib/udev/rules.d/70-bazecortray.rules
     file_info: { mode: 0644 }
-  - src: ${PKGROOT}/bazecortray.desktop
+  - src: ./bazecortray.desktop
     dst: /usr/share/applications/bazecortray.desktop
     file_info: { mode: 0644 }
-  - src: ${PKGROOT}/bazecortray.png
+  - src: ./bazecortray.png
     dst: /usr/share/pixmaps/bazecortray.png
     file_info: { mode: 0644 }
-  - src: ${PKGROOT}/LICENSE
+  - src: ./LICENSE
     dst: /usr/share/licenses/bazecortray/LICENSE
     file_info: { mode: 0644 }
-  - src: ${PKGROOT}/NOTICE
+  - src: ./NOTICE
     dst: /usr/share/licenses/bazecortray/NOTICE
     file_info: { mode: 0644 }
 
 scripts:
-  postinstall: ${PKGROOT}/postinstall.sh
-  preremove: ${PKGROOT}/preremove.sh
+  postinstall: ./postinstall.sh
+  preremove: ./preremove.sh
