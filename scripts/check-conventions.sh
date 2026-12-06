@@ -12,7 +12,7 @@ head="$2"
 branch="${BRANCH:?BRANCH is not set}"
 title="${PR_TITLE:-}"
 
-types='feat|fix|perf|refactor|docs|test|build|ci|chore|revert'
+types='feat|fix|perf|refactor|style|docs|test|build|ci|chore|revert'
 subject_re="^(${types})(\([a-z0-9._/-]+\))?(!)?: [^ ].{0,70}$"
 failed=0
 
