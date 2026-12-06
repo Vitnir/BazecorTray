@@ -17,9 +17,6 @@ on:
 permissions:
   contents: read
 
-env:
-  NFPM_VERSION: v2.49.0
-
 jobs:
   build:
     name: ${{ matrix.target }}
@@ -83,8 +80,9 @@ jobs:
 
       - name: Create .rpm and .deb packages
         if: matrix.goos == 'linux'
+        # nfpm is pinned with checksums in tools/go.mod and tools/go.sum.
         run: |
-          go install "github.com/goreleaser/nfpm/v2/cmd/nfpm@${NFPM_VERSION}"
+          go build -modfile=tools/go.mod -o "$RUNNER_TEMP/nfpm" github.com/goreleaser/nfpm/v2/cmd/nfpm
           export PKGROOT="$RUNNER_TEMP/pkgroot" ARCH="$GOARCH"
           mkdir -p "$PKGROOT"
           cp "dist/${NAME}/bazecortray" LICENSE NOTICE packaging/linux/70-bazecortray.rules \
@@ -92,17 +90,15 @@ jobs:
           cp icon.png "$PKGROOT/bazecortray.png"
           sed 's|@BINDIR@|/usr/bin|' packaging/linux/bazecortray.service.in > "$PKGROOT/bazecortray.service"
           for format in rpm deb; do
-            nfpm package --config packaging/linux/nfpm.yaml --packager "$format" --target "dist/BazecorTray-${VERSION}-${TARGET}.${format}"
+            (cd "$PKGROOT" && "$RUNNER_TEMP/nfpm" package --config "$GITHUB_WORKSPACE/packaging/linux/nfpm.yaml" \
+              --packager "$format" --target "$GITHUB_WORKSPACE/dist/BazecorTray-${VERSION}-${TARGET}.${format}")
           done
 
       - name: Create Windows installer
         if: matrix.goos == 'windows'
         shell: pwsh
+        # Inno Setup 6 is preinstalled on the GitHub-hosted Windows runners.
         run: |
-          if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) {
-            choco install innosetup --no-progress -y
-            $env:PATH += ";${env:ProgramFiles(x86)}\Inno Setup 6"
-          }
           Copy-Item icon.ico "dist/$env:NAME/"
           iscc /Q "/DAppVersion=$env:VERSION" "/DSourceDir=$PWD\dist\$env:NAME" "/DOutputDir=$PWD\dist" packaging\windows\BazecorTray.iss
 
