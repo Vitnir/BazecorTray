@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- AppStream metadata, shown by KDE Discover and GNOME Software.
+     @VERSION@ and @DATE@ are replaced when the package is built. -->
+<component type="desktop-application">
+  <id>de.faier.bazecortray</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>Apache-2.0</project_license>
+  <name>BazecorTray</name>
+  <summary>Switch the layer of a Dygma keyboard from the system tray</summary>
+  <developer id="de.faier">
+    <name>Lars Faier</name>
+  </developer>
+  <description>
+    <p>
+      BazecorTray switches the active layer of a Dygma keyboard (Raise, Defy) with one
+      click in the system tray. It talks to the keyboard over its USB serial interface,
+      so neither Bazecor nor a keyboard shortcut is needed to change layers.
+    </p>
+    <ul>
+      <li>Switch between layers 0 to 9 from the tray menu</li>
+      <li>Apply a default layer at login</li>
+      <li>Detect Dygma keyboards automatically</li>
+      <li>Show the connection state and firmware version</li>
+    </ul>
+    <p>
+      BazecorTray starts automatically in the session of every user and uses no CPU
+      while no menu entry is clicked.
+    </p>
+  </description>
+  <launchable type="desktop-id">de.faier.bazecortray.desktop</launchable>
+  <icon type="stock">bazecortray</icon>
+  <url type="homepage">https://github.com/Vitnir/BazecorTray</url>
+  <url type="bugtracker">https://github.com/Vitnir/BazecorTray/issues</url>
+  <url type="vcs-browser">https://github.com/Vitnir/BazecorTray</url>
+  <categories>
+    <category>Utility</category>
+  </categories>
+  <supports>
+    <control>pointing</control>
+  </supports>
+  <provides>
+    <binary>bazecortray</binary>
+    <modalias>usb:v35EFp*</modalias>
+  </provides>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="@VERSION@" date="@DATE@"/>
+  </releases>
+</component>

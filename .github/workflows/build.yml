@@ -51,6 +51,40 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libgtk-3-dev libayatana-appindicator3-dev
 
+      # Replaces the checked-in icon resource with one that also carries
+      # version, company and copyright (Properties > Details of the .exe).
+      - name: Embed version information
+        if: matrix.goos == 'windows'
+        shell: bash
+        run: |
+          numeric="${VERSION%%[-+]*}"
+          IFS=. read -r major minor patch <<< "$numeric"
+          fixed="{\"Major\": $major, \"Minor\": $minor, \"Patch\": $patch, \"Build\": 0}"
+          cat > versioninfo.json <<JSON
+          {
+            "FixedFileInfo": {
+              "FileVersion": $fixed,
+              "ProductVersion": $fixed,
+              "FileFlagsMask": "3f", "FileFlags": "00", "FileOS": "040004", "FileType": "01", "FileSubType": "00"
+            },
+            "StringFileInfo": {
+              "CompanyName": "Lars Faier",
+              "FileDescription": "BazecorTray",
+              "FileVersion": "$VERSION",
+              "InternalName": "BazecorTray",
+              "LegalCopyright": "Copyright 2025 Lars Faier",
+              "OriginalFilename": "BazecorTray.exe",
+              "ProductName": "BazecorTray",
+              "ProductVersion": "$VERSION"
+            },
+            "VarFileInfo": { "Translation": { "LangID": "0409", "CharsetID": "04B0" } },
+            "IconPath": "icon.ico"
+          }
+          JSON
+          # goversioninfo is pinned with checksums in tools/go.mod and tools/go.sum.
+          go build -modfile=tools/go.mod -o "$RUNNER_TEMP/goversioninfo.exe" github.com/josephspurrier/goversioninfo/cmd/goversioninfo
+          "$RUNNER_TEMP/goversioninfo.exe" -64 -o icon_windows_amd64.syso versioninfo.json
+
       - name: Build
         shell: bash
         run: |
@@ -63,8 +97,9 @@ jobs:
           if [[ "$GOOS" == linux ]]; then
             # The Makefile installs the prebuilt binary with "sudo make install".
             cp Makefile packaging/linux/bazecortray.service.in packaging/linux/70-bazecortray.rules \
-               packaging/linux/bazecortray.desktop "dist/${name}/"
-            cp icon.png "dist/${name}/bazecortray.png"
+               packaging/linux/de.faier.bazecortray.desktop packaging/linux/de.faier.bazecortray.metainfo.xml.in \
+               packaging/assets/icon-*.png "dist/${name}/"
+            echo "$VERSION" > "dist/${name}/VERSION"
           fi
           echo "NAME=${name}" >> "$GITHUB_ENV"
 
@@ -86,9 +121,11 @@ jobs:
           export PKGROOT="$RUNNER_TEMP/pkgroot" ARCH="$GOARCH"
           mkdir -p "$PKGROOT"
           cp "dist/${NAME}/bazecortray" LICENSE NOTICE packaging/linux/70-bazecortray.rules \
-             packaging/linux/bazecortray.desktop packaging/linux/postinstall.sh packaging/linux/preremove.sh "$PKGROOT/"
-          cp icon.png "$PKGROOT/bazecortray.png"
+             packaging/linux/de.faier.bazecortray.desktop packaging/linux/postinstall.sh packaging/linux/preremove.sh \
+             packaging/assets/icon-*.png "$PKGROOT/"
           sed 's|@BINDIR@|/usr/bin|' packaging/linux/bazecortray.service.in > "$PKGROOT/bazecortray.service"
+          sed -e "s|@VERSION@|${VERSION}|" -e "s|@DATE@|$(date -u +%Y-%m-%d)|" \
+            packaging/linux/de.faier.bazecortray.metainfo.xml.in > "$PKGROOT/de.faier.bazecortray.metainfo.xml"
           for format in rpm deb; do
             (cd "$PKGROOT" && "$RUNNER_TEMP/nfpm" package --config "$GITHUB_WORKSPACE/packaging/linux/nfpm.yaml" \
               --packager "$format" --target "$GITHUB_WORKSPACE/dist/BazecorTray-${VERSION}-${TARGET}.${format}")
@@ -153,7 +190,7 @@ jobs:
 
       - name: Create installer package
         run: |
-          mkdir -p dist
+          mkdir -p dist work
           # Install the app exactly to /Applications, even if a copy exists elsewhere.
           pkgbuild --analyze --root payload components.plist
           plutil -replace 0.BundleIsRelocatable -bool NO components.plist
@@ -161,6 +198,12 @@ jobs:
             --scripts packaging/macos/scripts \
             --identifier de.faier.bazecortray --version "$PLIST_VERSION" \
             --install-location / \
+            work/component.pkg
+          # Wraps the component package in an installer with welcome and
+          # conclusion pages and a background image.
+          productbuild --distribution packaging/macos/distribution.xml \
+            --resources packaging/macos/resources \
+            --package-path work \
             "dist/BazecorTray-${VERSION}-macos-universal.pkg"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

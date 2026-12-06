@@ -7,24 +7,31 @@
 # The same Makefile is shipped in the Linux release archives. There, the
 # binary is already built and `sudo make install` only installs it.
 
-PREFIX  ?= /usr/local
-BINDIR  ?= $(PREFIX)/bin
-UNITDIR ?= $(PREFIX)/lib/systemd/user
-APPDIR  ?= $(PREFIX)/share/applications
-ICONDIR ?= $(PREFIX)/share/pixmaps
+PREFIX   ?= /usr/local
+BINDIR   ?= $(PREFIX)/bin
+UNITDIR  ?= $(PREFIX)/lib/systemd/user
+APPDIR   ?= $(PREFIX)/share/applications
+ICONDIR  ?= $(PREFIX)/share/icons/hicolor
+METADIR  ?= $(PREFIX)/share/metainfo
 # udev reads rules only from /etc and /usr/lib, not from /usr/local.
-UDEVDIR ?= /etc/udev/rules.d
-DESTDIR ?=
+UDEVDIR  ?= /etc/udev/rules.d
+DESTDIR  ?=
 
-BIN     := bazecortray
-VERSION ?= $(shell git describe --tags --match 'v[0-9]*' 2>/dev/null | sed 's/^v//')
-VERSION := $(or $(VERSION),dev)
+APPID    := de.faier.bazecortray
+BIN      := bazecortray
+ICONSIZES := 48 128 256 512
+
+# The release archive carries its version in the file VERSION; in the source
+# tree it is derived from the latest tag.
+VERSION  ?= $(shell cat VERSION 2>/dev/null || git describe --tags --match 'v[0-9]*' 2>/dev/null | sed 's/^v//')
+VERSION  := $(or $(VERSION),dev)
+DATE     := $(shell date -u +%Y-%m-%d)
 
 # In the release archive these files sit next to the Makefile; in the source
-# tree they are in packaging/linux/.
-SRCDIR  := $(if $(wildcard packaging/linux),packaging/linux,.)
-ICON    := $(firstword $(wildcard icon.png bazecortray.png))
-GO_SRC  := $(wildcard *.go go.mod go.sum)
+# tree they are in packaging/.
+SRCDIR   := $(if $(wildcard packaging/linux),packaging/linux,.)
+ASSETDIR := $(if $(wildcard packaging/assets),packaging/assets,.)
+GO_SRC   := $(wildcard *.go go.mod go.sum)
 
 .PHONY: all test lint check install uninstall clean
 
@@ -49,11 +56,14 @@ install:
 	install -Dm755 $(BIN) $(DESTDIR)$(BINDIR)/$(BIN)
 	sed 's|@BINDIR@|$(BINDIR)|' $(SRCDIR)/bazecortray.service.in > $(BIN).service.tmp
 	install -Dm644 $(BIN).service.tmp $(DESTDIR)$(UNITDIR)/bazecortray.service
-	rm -f $(BIN).service.tmp
+	sed -e 's|@VERSION@|$(VERSION)|' -e 's|@DATE@|$(DATE)|' $(SRCDIR)/$(APPID).metainfo.xml.in > $(BIN).metainfo.tmp
+	install -Dm644 $(BIN).metainfo.tmp $(DESTDIR)$(METADIR)/$(APPID).metainfo.xml
+	rm -f $(BIN).service.tmp $(BIN).metainfo.tmp
 	install -Dm644 $(SRCDIR)/70-bazecortray.rules $(DESTDIR)$(UDEVDIR)/70-bazecortray.rules
-	install -Dm644 $(SRCDIR)/bazecortray.desktop $(DESTDIR)$(APPDIR)/bazecortray.desktop
-	install -Dm644 $(ICON) $(DESTDIR)$(ICONDIR)/bazecortray.png
+	install -Dm644 $(SRCDIR)/$(APPID).desktop $(DESTDIR)$(APPDIR)/$(APPID).desktop
+	$(foreach s,$(ICONSIZES),install -Dm644 $(ASSETDIR)/icon-$(s).png $(DESTDIR)$(ICONDIR)/$(s)x$(s)/apps/bazecortray.png;)
 ifeq ($(DESTDIR),)
+	-gtk-update-icon-cache -q -t $(ICONDIR)
 	udevadm control --reload
 	udevadm trigger --subsystem-match=tty --action=change
 	systemctl --global enable bazecortray.service
@@ -71,9 +81,11 @@ endif
 	rm -f $(DESTDIR)$(BINDIR)/$(BIN) \
 	      $(DESTDIR)$(UNITDIR)/bazecortray.service \
 	      $(DESTDIR)$(UDEVDIR)/70-bazecortray.rules \
-	      $(DESTDIR)$(APPDIR)/bazecortray.desktop \
-	      $(DESTDIR)$(ICONDIR)/bazecortray.png
+	      $(DESTDIR)$(APPDIR)/$(APPID).desktop \
+	      $(DESTDIR)$(METADIR)/$(APPID).metainfo.xml \
+	      $(foreach s,$(ICONSIZES),$(DESTDIR)$(ICONDIR)/$(s)x$(s)/apps/bazecortray.png)
 ifeq ($(DESTDIR),)
+	-gtk-update-icon-cache -q -t $(ICONDIR)
 	udevadm control --reload
 	@echo
 	@echo "Removed. Running instances keep running until logout, or stop them with:"
