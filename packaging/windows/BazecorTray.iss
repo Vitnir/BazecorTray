@@ -9,8 +9,11 @@
 #ifndef AppVersion
   #define AppVersion "0.0.0"
 #endif
-; Windows version resources accept only numbers: 1.3.0-pr.7 -> 1.3.0
-#define NumericVersion Copy(AppVersion, 1, Pos("-", AppVersion + "-") - 1)
+; Windows version resources accept only numbers: 1.3.0-pr.7 -> 1.3.0,
+; 1.4.0+72c75ae -> 1.4.0. Build metadata (+) is removed first, then the
+; pre-release suffix (-).
+#define VersionCore Copy(AppVersion, 1, Pos("+", AppVersion + "+") - 1)
+#define NumericVersion Copy(VersionCore, 1, Pos("-", VersionCore + "-") - 1)
 
 [Setup]
 AppId={{6F0B2C4E-8D1A-4C55-9B7E-3A2F1D9C8E41}
