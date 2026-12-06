@@ -78,7 +78,7 @@ BazecorTray stores its configuration in `config.json`:
 
 | Operating system | Path |
 | --- | --- |
-| Windows | `%APPDATA%\BazecorTray\config.json` (falls back to `%USERPROFILE%\BazecorTray\config.json` if `APPDATA` is not set) |
+| Windows | `%APPDATA%\BazecorTray\config.json` |
 | macOS, Linux | `$XDG_CONFIG_HOME/bazecortray/config.json`, by default `~/.config/bazecortray/config.json` |
 
 The file is created by `--setup`, by choosing a port in the tray menu, or when automatic detection finds the keyboard on a different port. The directory is created with mode `0700` and the file with mode `0600`.
@@ -101,7 +101,7 @@ Example:
 | `port` | Serial device of the keyboard, for example `/dev/ttyACM0` on Linux or `COM3` on Windows. | empty, determined by automatic detection or `--setup` |
 | `profiles.<os>.defaultLayer` | Layer applied at startup and on reconnect. `<os>` is `linux`, `macos` or `windows`. | `linux`: `2`, `macos`: `0`, `windows`: `2` |
 
-If the configuration file is missing or a profile is not present, the defaults from the table apply.
+If the configuration file is missing or a profile is not present, the defaults from the table apply. A file that is not valid JSON is ignored, and a `defaultLayer` outside 0 to 9 is replaced by the default of its profile; BazecorTray logs both cases. The file is written atomically, so an interrupted write leaves the previous file intact.
 
 ## Bug reports and feature requests
 
