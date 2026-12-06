@@ -76,7 +76,7 @@ The `main` branch is protected by the repository ruleset `Protect main`. It enfo
 | Linear history | Pull requests are merged by squash or rebase. Merge commits are rejected. |
 | Force pushes and deletion blocked | `main` cannot be rewritten or deleted. |
 
-SonarQube Cloud analyzes every pull request and reports the result of its quality gate as a check. New code needs at least 80 % test coverage; see [Code analysis](docs/building.md#code-analysis).
+The job `SonarQube` analyzes every pull request with SonarQube Cloud and fails if the quality gate fails. New code needs at least 80 % test coverage; see [Code analysis](docs/building.md#code-analysis).
 
 GitHub does not allow authors to approve their own pull requests. Pull requests opened by the maintainer are therefore merged through the repository administrator bypass, which the ruleset grants for pull requests only. The maintainer reviews these changes against the same criteria before merging.
 
@@ -86,6 +86,17 @@ A pull request must:
 - list how the change was verified, including hardware and operating system,
 - update the documentation where behavior, configuration, commands or build steps change,
 - pass the checklist in the pull request template.
+
+### Pull requests from forks
+
+Pull requests from forks are welcome. GitHub does not give workflows of these pull requests the permission that the SonarQube analysis needs, so the check `SonarQube` fails for them. All other checks run normally. After a first review, the maintainer pushes the commits of the pull request unchanged to a branch of this repository, for example:
+
+```bash
+gh pr checkout <number>
+git push origin HEAD:refs/heads/fix/<name>
+```
+
+and opens a pull request from that branch, which references the original one. Authorship of the commits is preserved. The original pull request is closed once the new one is merged.
 
 ## Documentation
 
