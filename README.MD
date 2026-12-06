@@ -16,15 +16,11 @@ BazecorTray is a system tray application for Windows, macOS and Linux that switc
 - A Dygma keyboard connected via USB.
 - A desktop environment with a system tray. On Linux the tray must support the StatusNotifierItem protocol (KDE Plasma does natively; GNOME requires the AppIndicator extension).
 - Read and write access to the keyboard's serial device. On Linux this usually means membership in the `dialout` group (Fedora, Debian, Ubuntu) or `uucp` group (Arch Linux).
-- To build from source: Go 1.27.4 or newer, plus a C toolchain and the tray libraries on Linux and macOS. See [Building and releasing](docs/building.md).
+- Only to build from source: Go 1.27.4 or newer, plus a C toolchain and the tray libraries on Linux and macOS. See [Building and releasing](docs/building.md).
 
 ## Getting started
 
-1. Build the binary:
-
-   ```bash
-   go build -trimpath -ldflags="-s -w" -o bazecortray .
-   ```
+1. Download the archive for your platform from the [latest release](https://github.com/Vitnir/BazecorTray/releases/latest) and extract it. Archives exist for Linux (`amd64`, `arm64`), macOS (`arm64`, `amd64`) and Windows (`amd64`). To build from source instead, see [Building and releasing](docs/building.md). On Linux, the binary needs the GTK 3 and libayatana-appindicator libraries at runtime; desktop distributions usually ship them.
 
 2. Verify that the keyboard is reachable:
 
@@ -32,7 +28,7 @@ BazecorTray is a system tray application for Windows, macOS and Linux that switc
    ./bazecortray --check
    ```
 
-   On success the command prints the device path and firmware version, for example `✓ /dev/ttyACM0 answers: v2.2.1`, and exits with code `0`.
+   On success the command prints the device path and firmware version, for example `✓ /dev/ttyACM0 answers: v2.2.1`, and exits with code `0`. The Windows binary is built without a console window and prints nothing; use a source build without `-H windowsgui` for this check.
 
 3. Start the tray application:
 

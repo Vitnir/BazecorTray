@@ -16,13 +16,13 @@ Whether cgo is required depends on the platform:
 
 ## Version number
 
-The version shown by `--version` and in the tray menu is the variable `appVersion` in `main.go`. It can be set at build time:
+The version shown by `--version` and in the tray menu is the variable `appVersion` in `main.go`. The build workflow sets it with a linker flag:
 
 ```bash
 go build -ldflags "-X main.appVersion=1.2.0" -o bazecortray .
 ```
 
-Without this flag the value from `main.go` is used.
+Builds without this flag report `dev`.
 
 ## Linux
 
@@ -134,24 +134,62 @@ To start the application at login, add `BazecorTray.app` under System Settings, 
 
 ## Release workflow
 
-`.github/workflows/release.yml` runs when a tag matching `v*.*.*` is pushed. It builds on GitHub-hosted runners and attaches one ZIP archive per target to the GitHub release of that tag:
+Releases are built and published by GitHub Actions without manual steps. Three workflows in `.github/workflows/` share the work:
 
-| Job | Runner | Output |
+| Workflow | Trigger | Task |
 | --- | --- | --- |
-| `build-linux` | `ubuntu-latest` | `BazecorTray-linux-amd64.zip` |
-| `build-macos` | `macos-latest`, matrix `amd64` and `arm64` | `BazecorTray-darwin-amd64.zip`, `BazecorTray-darwin-arm64.zip` |
-| `build-windows` | `windows-latest` | `BazecorTray-windows-amd64.zip` |
+| `build.yml` | Called by the other two workflows | Builds all targets and uploads one ZIP archive per target as a workflow artifact |
+| `ci.yml` | Pull request to `main` | Checks branch name and commit messages, runs `gofmt` and `go vet`, builds all targets with version `0.0.0-pr.<number>` |
+| `release.yml` | Push to `main`, that is, every merged pull request | Determines the version, builds all targets and publishes a release if required |
 
-The Go version is read from `go.mod` (`go-version-file: go.mod`), so `go.mod` is the only place where the required Go version is maintained. The macOS job sets `CGO_ENABLED: '1'` because Go disables cgo by default when cross-compiling, and the `amd64` build runs on an Apple silicon runner.
+```mermaid
+flowchart LR
+    pr[Pull request] -->|ci.yml| checks{Conventions, Lint,<br/>Build}
+    checks -->|all passed, approved| merge[Merge to main]
+    merge -->|release.yml| version[scripts/next-version.sh]
+    version --> build[build.yml]
+    build -->|"release=true"| publish["Tag vX.Y.Z and<br/>GitHub release"]
+    build -->|"release=false"| artifacts[Artifacts only]
+```
 
-The archives contain the plain binary. The workflow does not create a macOS app bundle and does not set `appVersion` from the tag.
+### Version calculation
 
-## GoReleaser configuration
+`scripts/next-version.sh` reads the commits since the latest tag matching `vMAJOR.MINOR.PATCH` and applies the rules from [`CONTRIBUTING.md`](../CONTRIBUTING.md#commit-messages):
 
-`.goreleaser.yml` is not used by the release workflow. It describes a single-host build of Windows, macOS and Linux for `amd64` and `arm64`. In its current form it cannot produce working Linux and macOS binaries:
+| Commits since the last release contain | Result, starting from `v1.4.2` |
+| --- | --- |
+| a breaking change (`<type>!:` or `BREAKING CHANGE:` footer) | `2.0.0` |
+| `feat`, but no breaking change | `1.5.0` |
+| only `fix` or `perf` besides types without release | `1.4.3` |
+| no `fix`, `perf`, `feat` or breaking change | no release; build version `1.4.2+<commit>` |
 
-- Linux and macOS builds need cgo (see [Overview](#overview)). Go disables cgo when cross-compiling unless a C cross-compiler for the target is configured, and the file configures none.
-- The linker flag `-H windowsgui` is set for all targets, but it is only valid for Windows.
-- The top-level key `archive` uses the syntax of GoReleaser v1. GoReleaser v2 expects `archives`.
+Commits whose subject does not follow Conventional Commits are ignored. This applies to the commits before the automation was introduced.
 
-Use the release workflow for releases until the configuration has been adapted.
+The script can be run locally to preview the next release:
+
+```bash
+scripts/next-version.sh          # release=..., version=..., previous=...
+scripts/next-version.sh --notes  # release notes in Markdown
+```
+
+### Release contents
+
+Each release contains one archive per target and a `checksums.txt` with the SHA-256 checksums of all archives. The release notes list breaking changes, features and fixes with their commit hashes.
+
+| Target | Runner | Archive | Binary |
+| --- | --- | --- | --- |
+| `linux-amd64` | `ubuntu-latest` | `BazecorTray-<version>-linux-amd64.zip` | `bazecortray` |
+| `linux-arm64` | `ubuntu-24.04-arm` | `BazecorTray-<version>-linux-arm64.zip` | `bazecortray` |
+| `darwin-arm64` | `macos-latest` | `BazecorTray-<version>-darwin-arm64.zip` | `BazecorTray` |
+| `darwin-amd64` | `macos-latest` (cross-compiled) | `BazecorTray-<version>-darwin-amd64.zip` | `BazecorTray` |
+| `windows-amd64` | `windows-latest` | `BazecorTray-<version>-windows-amd64.zip` | `BazecorTray.exe` |
+
+Every archive also contains `LICENSE`, `NOTICE` and `README.MD`, as required by the Apache License 2.0 for redistribution. The Linux archives additionally contain `bazecortray.service` for the [Linux service](linux-service.md).
+
+The Go version is read from `go.mod` (`go-version-file: go.mod`), so `go.mod` is the only place where it is maintained. `CGO_ENABLED` is set explicitly per target, because Go disables cgo when cross-compiling, which applies to `darwin-amd64` on the Apple silicon runner. The workflow does not create a macOS app bundle.
+
+### Constraints
+
+- The tag is created by `gh release create` in the same workflow run. Tags created with the workflow token do not trigger other workflows, which is why build and release run in one workflow.
+- `release.yml` runs with `concurrency: release`. Two merges in quick succession are processed one after the other, so both runs cannot compute the same version.
+- If a build target fails, no release is published. The merge stays on `main`, and the next releasable merge includes its changes.
