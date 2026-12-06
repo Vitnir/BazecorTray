@@ -85,14 +85,18 @@ jobs:
         shell: bash
         run: |
           ldflags="-s -w -X main.appVersion=${VERSION}"
+          buildmode=()
           if [[ "$GOOS" == windows ]]; then ldflags="$ldflags -H windowsgui"; fi
+          # Position-independent executable for full ASLR. Windows and macOS
+          # binaries are PIE by default.
+          if [[ "$GOOS" == linux ]]; then buildmode=(-buildmode=pie); fi
           name="BazecorTray-${VERSION}-${TARGET}"
           mkdir -p "dist/${name}"
-          go build -trimpath -ldflags "$ldflags" -o "dist/${name}/${{ matrix.bin }}" .
+          go build "${buildmode[@]}" -trimpath -ldflags "$ldflags" -o "dist/${name}/${{ matrix.bin }}" .
           cp LICENSE NOTICE README.MD "dist/${name}/"
           if [[ "$GOOS" == linux ]]; then
             # The Makefile installs the prebuilt binary with "sudo make install".
-            cp Makefile packaging/linux/bazecortray.service.in packaging/linux/70-bazecortray.rules \
+            cp Makefile packaging/linux/bazecortray.service.in packaging/linux/70-bazecortray.rules packaging/linux/bazecortray.1 \
                packaging/linux/de.faier.bazecortray.desktop packaging/linux/de.faier.bazecortray.metainfo.xml.in \
                packaging/assets/icon-*.png "dist/${name}/"
             echo "$VERSION" > "dist/${name}/VERSION"
@@ -116,7 +120,7 @@ jobs:
           go build -modfile=tools/go.mod -o "$RUNNER_TEMP/nfpm" github.com/goreleaser/nfpm/v2/cmd/nfpm
           export PKGROOT="$RUNNER_TEMP/pkgroot" ARCH="$GOARCH"
           mkdir -p "$PKGROOT"
-          cp "dist/${NAME}/bazecortray" LICENSE NOTICE packaging/linux/70-bazecortray.rules \
+          cp "dist/${NAME}/bazecortray" LICENSE NOTICE packaging/linux/70-bazecortray.rules packaging/linux/bazecortray.1 \
              packaging/linux/de.faier.bazecortray.desktop packaging/linux/postinstall.sh packaging/linux/preremove.sh \
              packaging/assets/icon-*.png "$PKGROOT/"
           sed 's|@BINDIR@|/usr/bin|' packaging/linux/bazecortray.service.in > "$PKGROOT/bazecortray.service"

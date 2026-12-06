@@ -6,15 +6,27 @@ All installers follow the same model: the files are installed system-wide with a
 
 ## Linux
 
+### Fedora repository
+
+On Fedora, install BazecorTray from the COPR repository `vitnir/bazecortray`:
+
+```bash
+sudo dnf copr enable vitnir/bazecortray
+sudo dnf install bazecortray
+```
+
+COPR signs the packages with the repository key, which `dnf copr enable` imports, and `dnf` verifies every package against it. New releases arrive with the regular system update (`sudo dnf upgrade`). The repository package is built from the same Linux release archive as the `.rpm` attached to the GitHub release.
+
 ### Installed files
 
-The `.rpm` and `.deb` packages and `sudo make install` install the same files. They differ only in the prefix:
+The packages and `sudo make install` install the same files. They differ only in the prefix:
 
 | File | Package | `sudo make install` | Purpose |
 | --- | --- | --- | --- |
 | Binary | `/usr/bin/bazecortray` | `/usr/local/bin/bazecortray` | Tray application |
 | systemd user unit | `/usr/lib/systemd/user/bazecortray.service` | `/usr/local/lib/systemd/user/bazecortray.service` | Starts BazecorTray in every graphical session |
 | udev rule | `/usr/lib/udev/rules.d/70-bazecortray.rules` | `/etc/udev/rules.d/70-bazecortray.rules` | Grants the logged-in user access to Dygma keyboards |
+| Manual page | `/usr/share/man/man1/bazecortray.1` | `/usr/local/share/man/man1/bazecortray.1` | `man bazecortray` |
 | Desktop entry | `/usr/share/applications/de.faier.bazecortray.desktop` | `/usr/local/share/applications/de.faier.bazecortray.desktop` | Application menu entry to start BazecorTray manually |
 | Icons | `/usr/share/icons/hicolor/<size>/apps/bazecortray.png` | `/usr/local/share/icons/hicolor/<size>/apps/bazecortray.png` | Icon in the sizes 48, 128, 256 and 512 pixels |
 | AppStream metadata | `/usr/share/metainfo/de.faier.bazecortray.metainfo.xml` | `/usr/local/share/metainfo/de.faier.bazecortray.metainfo.xml` | Description, license and links shown by KDE Discover and GNOME Software |
@@ -95,7 +107,7 @@ The Linux binary is statically linked and needs no additional libraries.
 
 ### Update
 
-Install the newer package over the existing one, for example with `sudo dnf install ./BazecorTray-<version>-linux-amd64.rpm`. The service stays enabled. A running instance keeps the old binary until it is restarted:
+With the COPR repository, `sudo dnf upgrade` installs new releases. Otherwise, install the newer package over the existing one, for example with `sudo dnf install ./BazecorTray-<version>-linux-amd64.rpm`. The service stays enabled. A running instance keeps the old binary until it is restarted:
 
 ```bash
 systemctl --user restart bazecortray.service

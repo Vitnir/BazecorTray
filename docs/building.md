@@ -42,10 +42,10 @@ Builds without this flag report `dev`.
 Only Go is required:
 
 ```bash
-CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o bazecortray .
+CGO_ENABLED=0 go build -buildmode=pie -trimpath -ldflags="-s -w" -o bazecortray .
 ```
 
-`CGO_ENABLED=0` produces a statically linked binary without C library dependencies. `-s -w` removes the symbol table and debug information and reduces the binary size.
+`CGO_ENABLED=0` produces a binary without C library dependencies. `-buildmode=pie` makes it a position-independent executable, so the kernel loads it at a random address (ASLR); Windows and macOS binaries are position-independent by default. `-s -w` removes the symbol table and debug information and reduces the binary size. `make` uses the same flags.
 
 `make` runs the same build with the version derived from the latest tag (`git describe`). `make test`, `make lint` and `make check` run the tests, the formatting and vet checks, and the connection test. For the system-wide installation with `sudo make install`, see [Installation and operation](installation.md#linux).
 
@@ -129,7 +129,7 @@ Each release contains the following files. `checksums.txt` lists the SHA-256 che
 
 | File | Built by | Content |
 | --- | --- | --- |
-| `BazecorTray-<version>-linux-amd64.zip`, `…-linux-arm64.zip` | `ubuntu-latest`, `ubuntu-24.04-arm` | Binary `bazecortray`, `Makefile`, `VERSION`, systemd unit template, udev rule, desktop entry, AppStream metadata template, icons |
+| `BazecorTray-<version>-linux-amd64.zip`, `…-linux-arm64.zip` | `ubuntu-latest`, `ubuntu-24.04-arm` | Binary `bazecortray`, `Makefile`, `VERSION`, systemd unit template, udev rule, manual page, desktop entry, AppStream metadata template, icons |
 | `BazecorTray-<version>-linux-amd64.rpm`, `.deb`, and the same for `arm64` | same jobs, with [nfpm](https://nfpm.goreleaser.com/) and `packaging/linux/nfpm.yaml` | System-wide installation under `/usr`, see [Installation and operation](installation.md#linux) |
 | `BazecorTray-<version>-darwin-arm64.zip`, `…-darwin-amd64.zip` | `macos-latest` (`darwin-amd64` cross-compiled) | Binary `BazecorTray` |
 | `BazecorTray-<version>-macos-universal.pkg` | job `darwin-pkg` on `macos-latest` | Universal application bundle (`lipo` of both macOS binaries) and LaunchAgent, built with `pkgbuild` and `productbuild` from `packaging/macos/` |
@@ -151,6 +151,18 @@ The repository has immutable releases enabled: once published, the files of a re
 ### Vulnerability check
 
 The job `Vulnerabilities` in `ci.yml` runs `govulncheck` for the Linux and Windows builds. It reports only vulnerabilities in functions that BazecorTray calls directly or indirectly, and fails the pull request if one is found. The macOS build is not part of this check, because analyzing it requires cgo with the macOS SDK; it shares all Go dependencies with the other builds except the platform-specific files of `fyne.io/systray` and `go.bug.st/serial`. In addition, Dependabot alerts report known vulnerabilities in all dependencies (see [`CONTRIBUTING.md`](../CONTRIBUTING.md#dependency-updates)).
+
+### Fedora COPR repository
+
+The COPR project `vitnir/bazecortray` publishes the Linux release as a signed `dnf` repository. After `release.yml` has published a release, its job `Trigger COPR build` calls the COPR webhook stored in the repository secret `COPR_WEBHOOK_URL`. COPR then runs `make -f .copr/Makefile srpm`, which
+
+1. determines the latest release from the redirect target of `https://github.com/Vitnir/BazecorTray/releases/latest`,
+2. generates the spec file from `packaging/rpm/bazecortray.spec.in`,
+3. downloads the Linux release archives for `amd64` and `arm64` (`spectool -g`) and builds the source package.
+
+COPR builds the binary packages for the configured Fedora versions and architectures and signs them. The spec installs the archive with its `Makefile` (`PREFIX=/usr`), validates the desktop entry and the AppStream metadata in `%check`, and enables the user service for all users on first installation. `rpmlint -r packaging/rpm/bazecortray.rpmlintrc` checks the spec and the packages; the file documents the accepted findings. If the secret is not set, the job reports a warning and the release is still published.
+
+The COPR project uses the package source *SCM* with the clone URL `https://github.com/Vitnir/BazecorTray`, the build method *make srpm* and the spec file `packaging/rpm/bazecortray.spec.in`.
 
 ### Code analysis
 

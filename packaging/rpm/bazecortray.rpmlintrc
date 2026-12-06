@@ -1,0 +1,6 @@
+# rpmlint configuration for bazecortray.
+# Usage: rpmlint -r packaging/rpm/bazecortray.rpmlintrc <spec or rpm>
+
+# The binary is a Go program built without cgo on purpose: it has no C
+# library dependencies and is a position-independent executable.
+addFilter("statically-linked-binary")
