@@ -1,0 +1,19 @@
+[Unit]
+Description=BazecorTray – Dygma keyboard layer switcher in the system tray
+Documentation=https://github.com/Vitnir/BazecorTray
+PartOf=graphical-session.target
+After=graphical-session.target
+Requisite=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/bazecortray
+Restart=on-failure
+RestartSec=5
+# Idles on GTK/D-Bus events only; keep it cheap and unobtrusive.
+Nice=10
+CPUWeight=20
+MemoryMax=64M
+
+[Install]
+WantedBy=graphical-session.target
