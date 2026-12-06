@@ -3,23 +3,23 @@ package main
 import (
 	"bufio"
 	_ "embed"
-	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"log"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
 	"syscall"
-	"time"
+
+	"BazecorTray/internal/config"
+	"BazecorTray/internal/device"
+	"BazecorTray/internal/focus"
+	"BazecorTray/internal/instance"
 
 	"github.com/getlantern/systray"
-	"go.bug.st/serial"
-	"go.bug.st/serial/enumerator"
 )
 
 //go:embed icon.png
@@ -35,235 +35,62 @@ var iconICO []byte
 // Local builds without this flag report "dev".
 var appVersion = "dev"
 
-type Profile struct {
-	DefaultLayer int `json:"defaultLayer"`
-}
-
-type Config struct {
-	Port     string             `json:"port"`
-	Profiles map[string]Profile `json:"profiles"`
-}
-
-const (
-	retryTimeout   = 5 * time.Second
-	retryDelay     = 200 * time.Millisecond
-	readTimeout    = 2 * time.Second
-	readPollPeriod = 100 * time.Millisecond
-)
+// maxStatusLength limits text from the keyboard shown in the tray menu.
+const maxStatusLength = 40
 
 var (
-	configFile string
-	// serialMu serialises all access to the keyboard so concurrent menu
-	// clicks never fight over the port.
-	serialMu sync.Mutex
+	configPath string
+	keyboard   = focus.NewClient(focus.OpenSerial)
 )
 
 func init() {
-	configFile = getConfigPath()
 	log.SetFlags(0)
 	log.SetPrefix("bazecortray: ")
 }
 
-func getConfigPath() string {
-	var dir string
-	if runtime.GOOS == "windows" {
-		appData := os.Getenv("APPDATA")
-		if appData == "" {
-			appData = os.ExpandEnv("$USERPROFILE")
-		}
-		dir = filepath.Join(appData, "BazecorTray")
-	} else {
-		configDir := os.Getenv("XDG_CONFIG_HOME")
-		if configDir == "" {
-			configDir = filepath.Join(os.Getenv("HOME"), ".config")
-		}
-		dir = filepath.Join(configDir, "bazecortray")
+// loadConfig reads the configuration and logs rejected content. A missing
+// file is not reported; the defaults apply.
+func loadConfig() config.Config {
+	if configPath == "" {
+		return config.Default()
 	}
-	_ = os.MkdirAll(dir, 0o700)
-	return filepath.Join(dir, "config.json")
+	cfg, err := config.Load(configPath)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		log.Printf("%v; using defaults for the affected settings", err)
+	}
+	return cfg
 }
 
-func osProfileName() string {
-	if runtime.GOOS == "darwin" {
-		return "macos"
+func saveConfig(cfg config.Config) {
+	if configPath == "" {
+		return
 	}
-	return runtime.GOOS
-}
-
-func defaultConfig() Config {
-	return Config{
-		Profiles: map[string]Profile{
-			"windows": {DefaultLayer: 2},
-			"macos":   {DefaultLayer: 0},
-			"linux":   {DefaultLayer: 2},
-		},
+	if err := config.Save(configPath, cfg); err != nil {
+		log.Printf("cannot save config: %v", err)
 	}
 }
 
-func loadConfig() (Config, error) {
-	cfg := defaultConfig()
-	b, err := os.ReadFile(configFile)
+// resolvePort selects the port to use (see device.Resolve) and stores a
+// changed selection. It reports whether a port is available.
+func resolvePort(cfg *config.Config) bool {
+	ports, err := device.List()
 	if err != nil {
-		return cfg, err
-	}
-	err = json.Unmarshal(b, &cfg)
-	return cfg, err
-}
-
-func saveConfig(cfg Config) error {
-	b, err := json.MarshalIndent(cfg, "", "  ")
-	if err != nil {
-		return err
-	}
-	return os.WriteFile(configFile, b, 0o600)
-}
-
-// ---------------------------------------------------------------------------
-// Port discovery
-// ---------------------------------------------------------------------------
-
-type portInfo struct {
-	Name  string
-	Label string
-	Dygma bool
-}
-
-// isDygma recognises Dygma keyboards (Raise, Defy, ...) by USB vendor id
-// or product name.
-func isDygma(p *enumerator.PortDetails) bool {
-	if !p.IsUSB {
+		log.Printf("cannot list serial ports: %v", err)
 		return false
 	}
-	vid := strings.ToLower(p.VID)
-	pid := strings.ToLower(p.PID)
-	if vid == "35ef" || (vid == "1209" && pid == "2201") {
-		return true
-	}
-	prod := strings.ToLower(p.Product)
-	return strings.Contains(prod, "dygma") || strings.Contains(prod, "raise") || strings.Contains(prod, "defy")
-}
-
-func listPorts() ([]portInfo, error) {
-	infos, err := enumerator.GetDetailedPortsList()
-	if err != nil {
-		return nil, err
-	}
-	ports := make([]portInfo, 0, len(infos))
-	for _, p := range infos {
-		pi := portInfo{Name: p.Name, Label: p.Name, Dygma: isDygma(p)}
-		if p.IsUSB {
-			pi.Label = fmt.Sprintf("%s (VID:PID %s:%s, %s)", p.Name, p.VID, p.PID, p.Product)
+	port, changed, ok := device.Resolve(cfg.Port, ports)
+	if changed {
+		if ok {
+			log.Printf("using Dygma keyboard on %s", port)
+		} else {
+			log.Printf("configured port %s is not available and no Dygma keyboard was found", cfg.Port)
 		}
-		ports = append(ports, pi)
-	}
-	return ports, nil
-}
-
-// findDygmaPort returns the first port that looks like a Dygma keyboard.
-func findDygmaPort() (string, bool) {
-	ports, err := listPorts()
-	if err != nil {
-		return "", false
-	}
-	for _, p := range ports {
-		if p.Dygma {
-			return p.Name, true
+		cfg.Port = port
+		if ok {
+			saveConfig(*cfg)
 		}
 	}
-	return "", false
-}
-
-// resolvePort makes sure cfg.Port points to an existing keyboard. If the
-// configured port vanished (e.g. ttyACM0 → ttyACM1 after replug) or none is
-// set, it falls back to auto-detection and persists the result.
-func resolvePort(cfg *Config) bool {
-	if cfg.Port != "" {
-		if ports, err := listPorts(); err == nil {
-			for _, p := range ports {
-				if p.Name == cfg.Port {
-					return true
-				}
-			}
-		}
-	}
-	if name, ok := findDygmaPort(); ok {
-		if name != cfg.Port {
-			log.Printf("auto-detected Dygma keyboard on %s", name)
-			cfg.Port = name
-			if err := saveConfig(*cfg); err != nil {
-				log.Printf("cannot save config: %v", err)
-			}
-		}
-		return true
-	}
-	return cfg.Port != ""
-}
-
-// ---------------------------------------------------------------------------
-// Serial protocol
-// ---------------------------------------------------------------------------
-
-var errBusy = errors.New("port busy")
-
-// sendSerialCommand sends one command and reads the reply until the Dygma
-// end-of-response marker "." or until readTimeout elapses. It never blocks
-// forever.
-func sendSerialCommand(portName, cmdStr string) (string, error) {
-	port, err := serial.Open(portName, &serial.Mode{BaudRate: 115200})
-	if err != nil {
-		return "", fmt.Errorf("%w: cannot open %s: %v", errBusy, portName, err)
-	}
-	defer port.Close()
-	if err := port.SetReadTimeout(readPollPeriod); err != nil {
-		return "", err
-	}
-	if _, err := port.Write([]byte(cmdStr + "\n")); err != nil {
-		return "", fmt.Errorf("write error (%s): %w", cmdStr, err)
-	}
-
-	var raw strings.Builder
-	buf := make([]byte, 256)
-	deadline := time.Now().Add(readTimeout)
-	for time.Now().Before(deadline) {
-		n, err := port.Read(buf)
-		if err != nil {
-			return "", fmt.Errorf("read error: %w", err)
-		}
-		raw.Write(buf[:n])
-		if resp, done := parseResponse(raw.String()); done {
-			return resp, nil
-		}
-	}
-	return "", fmt.Errorf("timeout waiting for reply to %q", cmdStr)
-}
-
-// parseResponse returns the reply body once the terminating "." line arrived.
-func parseResponse(s string) (string, bool) {
-	var lines []string
-	sc := bufio.NewScanner(strings.NewReader(s))
-	for sc.Scan() {
-		ln := strings.TrimRight(sc.Text(), "\r")
-		if ln == "." {
-			return strings.TrimSpace(strings.Join(lines, "\n")), true
-		}
-		lines = append(lines, ln)
-	}
-	return "", false
-}
-
-// command sends cmdStr, retrying while the port is busy (e.g. Bazecor has it
-// open). All calls are serialised.
-func command(portName, cmdStr string) (string, error) {
-	serialMu.Lock()
-	defer serialMu.Unlock()
-	start := time.Now()
-	for {
-		resp, err := sendSerialCommand(portName, cmdStr)
-		if err == nil || !errors.Is(err, errBusy) || time.Since(start) >= retryTimeout {
-			return resp, err
-		}
-		time.Sleep(retryDelay)
-	}
+	return ok
 }
 
 // ---------------------------------------------------------------------------
@@ -273,7 +100,7 @@ func command(portName, cmdStr string) (string, error) {
 func runSetup() {
 	fmt.Print("\n🔧 BazecorTray Setup\n\n")
 
-	ports, err := listPorts()
+	ports, err := device.List()
 	if err != nil || len(ports) == 0 {
 		fmt.Println("❌ Error: No serial ports found. Please connect your keyboard.")
 		os.Exit(1)
@@ -282,10 +109,10 @@ func runSetup() {
 	fmt.Println("Available ports:")
 	for i, p := range ports {
 		mark := ""
-		if p.Dygma {
+		if p.IsDygma {
 			mark = "  ← Dygma"
 		}
-		fmt.Printf("  %d) %s%s\n", i+1, p.Label, mark)
+		fmt.Printf("  %d) %s%s\n", i+1, focus.DisplayText(p.Label, 120), mark)
 	}
 	fmt.Printf("\nSelect port [1-%d]: ", len(ports))
 
@@ -297,33 +124,37 @@ func runSetup() {
 		fmt.Println("❌ Invalid selection.")
 		os.Exit(1)
 	}
+	if configPath == "" {
+		fmt.Println("❌ Cannot determine the configuration directory.")
+		os.Exit(1)
+	}
 
-	cfg, _ := loadConfig() // keep existing profiles
+	cfg := loadConfig() // keep existing profiles
 	cfg.Port = ports[choice-1].Name
-	if err := saveConfig(cfg); err != nil {
+	if err := config.Save(configPath, cfg); err != nil {
 		fmt.Printf("❌ Error saving config: %v\n", err)
 		os.Exit(1)
 	}
 
 	fmt.Printf("✓ Port set to %s\n", cfg.Port)
-	fmt.Printf("✓ Config saved to %s\n", configFile)
+	fmt.Printf("✓ Config saved to %s\n", configPath)
 	fmt.Print("\n✓ Setup complete! Run 'bazecortray' to start.\n\n")
 }
 
 // runCheck is the one-shot connectivity test: can we reach the keyboard and
 // does it answer? Exit code 0 on success, 1 otherwise.
 func runCheck() {
-	cfg, _ := loadConfig()
+	cfg := loadConfig()
 	if !resolvePort(&cfg) {
-		fmt.Println("❌ No Dygma keyboard found and no port configured.")
+		fmt.Println("❌ No Dygma keyboard found and no available port configured.")
 		os.Exit(1)
 	}
-	resp, err := command(cfg.Port, "version")
+	resp, err := keyboard.Command(cfg.Port, "version")
 	if err != nil {
 		fmt.Printf("❌ %s: %v\n", cfg.Port, err)
 		os.Exit(1)
 	}
-	fmt.Printf("✓ %s answers: %s\n", cfg.Port, resp)
+	fmt.Printf("✓ %s answers: %s\n", cfg.Port, focus.DisplayText(resp, maxStatusLength))
 }
 
 func isTerminal(f *os.File) bool {
@@ -337,10 +168,17 @@ func main() {
 	showVersion := flag.Bool("version", false, "print the BazecorTray version and exit")
 	flag.Parse()
 
-	switch {
-	case *showVersion:
+	if *showVersion {
 		fmt.Println("BazecorTray", appVersion)
 		return
+	}
+
+	var err error
+	if configPath, err = config.Path(); err != nil {
+		log.Printf("settings are not saved: %v", err)
+	}
+
+	switch {
 	case *setup:
 		runSetup()
 		return
@@ -349,8 +187,19 @@ func main() {
 		return
 	}
 
-	cfg, err := loadConfig()
-	if (err != nil || cfg.Port == "") && !resolvePort(&cfg) {
+	release, err := instance.Acquire()
+	if errors.Is(err, instance.ErrAlreadyRunning) {
+		log.Print(err)
+		return
+	}
+	if err != nil {
+		log.Printf("single-instance check not available: %v", err)
+	} else {
+		defer release()
+	}
+
+	cfg := loadConfig()
+	if !resolvePort(&cfg) && cfg.Port == "" {
 		// No keyboard detected. Only prompt when a human is attached;
 		// as a background service we just start and let the user pick.
 		if isTerminal(os.Stdin) {
@@ -371,12 +220,15 @@ func main() {
 func onReady() {
 	setupSignalHandler()
 
-	cfg, _ := loadConfig()
+	cfg := loadConfig()
 	resolvePort(&cfg)
-	ports, _ := listPorts()
+	ports, err := device.List()
+	if err != nil {
+		log.Printf("cannot list serial ports: %v", err)
+	}
 
 	var mu sync.Mutex // guards cfg and currentLayer
-	currentLayer := cfg.Profiles[osProfileName()].DefaultLayer
+	currentLayer := cfg.DefaultLayer(runtime.GOOS)
 
 	if runtime.GOOS == "windows" {
 		systray.SetIcon(iconICO)
@@ -389,7 +241,7 @@ func onReady() {
 	mStatus := systray.AddMenuItem("⏳ Connecting…", "Click to reconnect")
 	systray.AddSeparator()
 
-	layerItems := make([]*systray.MenuItem, 10)
+	layerItems := make([]*systray.MenuItem, config.MaxLayer+1)
 	for i := range layerItems {
 		layerItems[i] = systray.AddMenuItemCheckbox(fmt.Sprintf("🎛️ Layer %d", i), "", i == currentLayer)
 	}
@@ -398,7 +250,7 @@ func onReady() {
 	mPort := systray.AddMenuItem("📟 Select Port", "Choose serial port")
 	portItems := make([]*systray.MenuItem, len(ports))
 	for i, p := range ports {
-		portItems[i] = mPort.AddSubMenuItemCheckbox(p.Name, p.Label, p.Name == cfg.Port)
+		portItems[i] = mPort.AddSubMenuItemCheckbox(p.Name, focus.DisplayText(p.Label, 120), p.Name == cfg.Port)
 	}
 
 	mInfo := systray.AddMenuItem(fmt.Sprintf("ℹ️ BazecorTray %s", appVersion), "by Lars Faier")
@@ -417,18 +269,18 @@ func onReady() {
 			return
 		}
 		mStatus.SetTitle("⏳ Connecting…")
-		ver, err := command(port, "version")
+		ver, err := keyboard.Command(port, "version")
 		if err != nil {
 			log.Printf("%s not reachable: %v", port, err)
 			mStatus.SetTitle("⚠️ Keyboard not reachable – retry")
 			systray.SetTooltip("BazecorTray – keyboard not reachable")
 			return
 		}
-		ver = strings.SplitN(ver, "\n", 2)[0]
+		ver = focus.DisplayText(ver, maxStatusLength)
 		log.Printf("connected to %s (%s)", port, ver)
 		mStatus.SetTitle("⌨️ " + ver)
 		systray.SetTooltip(fmt.Sprintf("BazecorTray – Layer %d", layer))
-		if _, err := command(port, fmt.Sprintf("layer.moveTo %d", layer)); err != nil {
+		if _, err := keyboard.Command(port, fmt.Sprintf("layer.moveTo %d", layer)); err != nil {
 			log.Printf("layer.moveTo %d: %v", layer, err)
 		}
 	}
@@ -458,7 +310,7 @@ func onReady() {
 				itm.Check()
 				mu.Lock()
 				cfg.Port = ports[i].Name
-				_ = saveConfig(cfg)
+				saveConfig(cfg)
 				mu.Unlock()
 				log.Printf("port switched to %s", ports[i].Name)
 				go connect()
@@ -477,7 +329,7 @@ func onReady() {
 				mu.Unlock()
 				systray.SetTooltip(fmt.Sprintf("BazecorTray – Layer %d", i))
 				go func() {
-					if _, err := command(port, fmt.Sprintf("layer.moveTo %d", i)); err != nil {
+					if _, err := keyboard.Command(port, fmt.Sprintf("layer.moveTo %d", i)); err != nil {
 						log.Printf("layer.moveTo %d: %v", i, err)
 					}
 				}()
