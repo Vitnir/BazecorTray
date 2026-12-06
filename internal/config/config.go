@@ -114,6 +114,19 @@ func Load(path string) (Config, error) {
 	return cfg, errors.Join(invalid...)
 }
 
+// Ensure creates the file at path with cfg if it does not exist yet, so that
+// it can be opened in an editor. An existing file is left unchanged.
+func Ensure(path string, cfg Config) error {
+	_, err := os.Stat(path)
+	if err == nil {
+		return nil
+	}
+	if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return Save(path, cfg)
+}
+
 // Save writes the configuration to path. It writes a temporary file in the
 // same directory and renames it, so an interrupted write never leaves a
 // truncated config.json behind. The directory is created with mode 0700 and

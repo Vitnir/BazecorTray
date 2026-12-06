@@ -64,9 +64,10 @@ The menu labels in the application start with an icon character, for example `�
 
 | Entry | Function |
 | --- | --- |
-| Status line | Shows the connection state: `Connecting…`, the firmware version (for example `v2.2.1`), `Keyboard not reachable – retry` or `No keyboard – select a port`. Clicking it re-detects the keyboard, reconnects and applies the selected layer again. |
+| Status line | Shows the connection state: `Connecting…`, the firmware version (for example `v2.2.1`), `Keyboard not reachable – retry` or `No keyboard – select a port`. Clicking it reloads the configuration file, re-detects the keyboard, reconnects and applies the selected layer again. If `defaultLayer` changed in the file, the new default layer is selected. |
 | `Layer 0` to `Layer 9` | Switches the keyboard to the chosen layer. The check mark shows the layer last selected in BazecorTray. |
 | `Select Port` | Lists the serial ports found at startup. Choosing one stores it in the configuration file and reconnects. |
+| `Edit Configuration…` | Opens `config.json` in the editor of the desktop: on Linux the application associated with JSON files (`xdg-open`), on macOS the default text editor, on Windows Notepad. A missing file is created with the current settings first. Click the status line afterwards to apply the changes. |
 | `BazecorTray <version>` | Shows the application version. Not clickable. |
 | `Quit` | Exits the application. |
 

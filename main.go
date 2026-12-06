@@ -16,6 +16,7 @@ import (
 
 	"BazecorTray/internal/config"
 	"BazecorTray/internal/device"
+	"BazecorTray/internal/editor"
 	"BazecorTray/internal/focus"
 	"BazecorTray/internal/instance"
 
@@ -237,8 +238,9 @@ func onReady() {
 	}
 	systray.SetTooltip("BazecorTray")
 
-	// Status line: shows keyboard reachability. Click = re-check & re-apply layer.
-	mStatus := systray.AddMenuItem("⏳ Connecting…", "Click to reconnect")
+	// Status line: shows keyboard reachability. Click = reload the
+	// configuration, re-check the keyboard and re-apply the layer.
+	mStatus := systray.AddMenuItem("⏳ Connecting…", "Click to reload the configuration and reconnect")
 	systray.AddSeparator()
 
 	layerItems := make([]*systray.MenuItem, config.MaxLayer+1)
@@ -253,6 +255,7 @@ func onReady() {
 		portItems[i] = mPort.AddSubMenuItemCheckbox(p.Name, focus.DisplayText(p.Label, 120), p.Name == cfg.Port)
 	}
 
+	mEdit := systray.AddMenuItem("⚙️ Edit Configuration…", "Open config.json in the editor; click the status line to apply changes")
 	mInfo := systray.AddMenuItem(fmt.Sprintf("ℹ️ BazecorTray %s", appVersion), "by Lars Faier")
 	mInfo.Disable()
 	mQuit := systray.AddMenuItem("🚪 Quit", "Exit BazecorTray")
@@ -290,9 +293,43 @@ func onReady() {
 	go func() {
 		for range mStatus.ClickedCh {
 			mu.Lock()
+			fresh := loadConfig()
+			if d := fresh.DefaultLayer(runtime.GOOS); d != cfg.DefaultLayer(runtime.GOOS) {
+				log.Printf("default layer changed to %d", d)
+				layerItems[currentLayer].Uncheck()
+				layerItems[d].Check()
+				currentLayer = d
+			}
+			cfg = fresh
 			resolvePort(&cfg)
+			for i, itm := range portItems {
+				if ports[i].Name == cfg.Port {
+					itm.Check()
+				} else {
+					itm.Uncheck()
+				}
+			}
 			mu.Unlock()
 			go connect()
+		}
+	}()
+
+	go func() {
+		for range mEdit.ClickedCh {
+			if configPath == "" {
+				log.Print("cannot edit the configuration: its location is unknown")
+				continue
+			}
+			mu.Lock()
+			current := cfg
+			mu.Unlock()
+			if err := config.Ensure(configPath, current); err != nil {
+				log.Printf("cannot create %s: %v", configPath, err)
+				continue
+			}
+			if err := editor.Open(configPath); err != nil {
+				log.Printf("cannot open %s: %v", configPath, err)
+			}
 		}
 	}()
 
