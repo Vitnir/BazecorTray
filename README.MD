@@ -2,6 +2,8 @@
 
 BazecorTray is a system tray application for Windows, macOS and Linux that switches the active layer of a Dygma keyboard (Raise, Defy) with one click. It talks to the keyboard over its USB serial interface using the same text protocol as Dygma's configurator Bazecor, so neither Bazecor nor a keyboard shortcut is needed to change layers.
 
+BazecorTray is an independent project. It is not affiliated with, endorsed by or supported by Dygma. Dygma, Raise, Defy and Bazecor are names of Dygma Lab S.L.; questions about BazecorTray belong in this repository's [issues](https://github.com/Vitnir/BazecorTray/issues), not with Dygma support.
+
 ## Features
 
 - Switch between layers 0 to 9 from the tray menu.
@@ -87,6 +89,12 @@ The menu labels in the application start with an icon character, for example `ðŸ
 | `Quit` | Exits the application. |
 
 The tooltip of the tray icon shows the selected layer. The layer selection is not saved: after a restart, BazecorTray applies the default layer of the operating system profile again.
+
+### Using BazecorTray and Bazecor together
+
+BazecorTray and Bazecor can run at the same time. BazecorTray does not keep the serial port open: it opens the port only to send a single command, at startup and when a menu entry is clicked, and closes it again. Bazecor can stay connected meanwhile, and both applications keep working.
+
+The check mark in the tray menu shows the layer last selected in BazecorTray. A layer changed with Bazecor or with a key on the keyboard does not update it.
 
 ## Configuration
 
