@@ -50,22 +50,28 @@ Distributions that only ship the older libappindicator3 can build with the `lega
 go build -tags legacy_appindicator -o bazecortray .
 ```
 
-For installation as a background service, continue with the [Linux service runbook](linux-service.md).
+`make` runs the same build with the version derived from the latest tag (`git describe`). `make test`, `make lint` and `make check` run the tests, the formatting and vet checks, and the connection test. For the system-wide installation with `sudo make install`, see [Installation and operation](installation.md#linux).
 
 ## Windows
 
 ```powershell
-go install github.com/akavel/rsrc@latest
-rsrc -arch amd64 -ico icon.ico -o icon_windows_amd64.syso
 go build -ldflags="-H windowsgui" -o BazecorTray.exe
 ```
 
 `-H windowsgui` builds a GUI subsystem binary, so no console window opens. As a consequence, `--check` and `--setup` print nothing when run from this binary. Use a build without `-H windowsgui` for these options.
 
-`icon_windows_amd64.syso` is checked into the repository. Regenerate it only after changing `icon.ico`, for example with ImageMagick:
+`icon_windows_amd64.syso` is checked into the repository and gives the executable its icon. Regenerate it only after changing the icon:
 
 ```powershell
 magick icon.png -define icon:auto-resize=64,48,32,16 icon.ico
+go install github.com/akavel/rsrc@latest
+rsrc -arch amd64 -ico icon.ico -o icon_windows_amd64.syso
+```
+
+The setup program is built with [Inno Setup](https://jrsoftware.org/isinfo.php) 6 from `packaging/windows/BazecorTray.iss`:
+
+```powershell
+iscc /DAppVersion=1.2.0 /DSourceDir=<directory with BazecorTray.exe, LICENSE, NOTICE, README.MD, icon.ico> /DOutputDir=dist packaging\windows\BazecorTray.iss
 ```
 
 ## macOS
@@ -76,61 +82,7 @@ Build natively on a Mac with Xcode Command Line Tools installed:
 go build -o BazecorTray .
 ```
 
-To get a Dock-less menu bar application with its own icon, wrap the binary in an app bundle. The following procedure is not exercised by the release workflow.
-
-1. Create `BazecorTray.icns` from `icon.png`:
-
-   ```bash
-   mkdir BazecorTray.iconset
-   for size in 16 32 128 256 512; do
-     sips -z $size $size icon.png --out BazecorTray.iconset/icon_${size}x${size}.png
-     sips -z $((size * 2)) $((size * 2)) icon.png --out BazecorTray.iconset/icon_${size}x${size}@2x.png
-   done
-   iconutil -c icns BazecorTray.iconset
-   ```
-
-2. Create the bundle structure and copy the binary and the icon:
-
-   ```text
-   BazecorTray.app/
-     Contents/
-       Info.plist
-       MacOS/BazecorTray
-       Resources/BazecorTray.icns
-   ```
-
-3. Create `Contents/Info.plist`. `LSUIElement` hides the Dock icon while keeping the menu bar item.
-
-   ```xml
-   <?xml version="1.0" encoding="UTF-8"?>
-   <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-   <plist version="1.0">
-   <dict>
-     <key>CFBundleName</key>
-     <string>BazecorTray</string>
-     <key>CFBundleExecutable</key>
-     <string>BazecorTray</string>
-     <key>CFBundleIconFile</key>
-     <string>BazecorTray</string>
-     <key>CFBundleIdentifier</key>
-     <string>de.faier.bazecortray</string>
-     <key>CFBundleVersion</key>
-     <string>1.1.0</string>
-     <key>LSUIElement</key>
-     <true/>
-   </dict>
-   </plist>
-   ```
-
-4. Optionally build a universal binary for Intel and Apple silicon:
-
-   ```bash
-   GOARCH=amd64 CGO_ENABLED=1 go build -o build/BazecorTray-amd64 .
-   GOARCH=arm64 CGO_ENABLED=1 go build -o build/BazecorTray-arm64 .
-   lipo -create build/BazecorTray-amd64 build/BazecorTray-arm64 -output BazecorTray.app/Contents/MacOS/BazecorTray
-   ```
-
-To start the application at login, add `BazecorTray.app` under System Settings, General, Login Items.
+The application bundle `BazecorTray.app` and the installer package are created by the job `darwin-pkg` in `build.yml` (see [Release contents](#release-contents)). It combines the `arm64` and `amd64` binaries with `lipo` into a universal binary, generates `Info.plist` from `packaging/macos/Info.plist.in` and the icon set from `icon.png`, and packages the bundle with the LaunchAgent `packaging/macos/de.faier.bazecortray.plist` and the scripts in `packaging/macos/scripts/` with `pkgbuild`. `Info.plist` sets `LSUIElement`, so the application has no Dock icon.
 
 ## Release workflow
 
@@ -174,17 +126,18 @@ scripts/next-version.sh --notes  # release notes in Markdown
 
 ### Release contents
 
-Each release contains one archive per target and a `checksums.txt` with the SHA-256 checksums of all archives. The release notes list breaking changes, features and fixes with their commit hashes.
+Each release contains the following files. `checksums.txt` lists the SHA-256 checksum of every file.
 
-| Target | Runner | Archive | Binary |
-| --- | --- | --- | --- |
-| `linux-amd64` | `ubuntu-latest` | `BazecorTray-<version>-linux-amd64.zip` | `bazecortray` |
-| `linux-arm64` | `ubuntu-24.04-arm` | `BazecorTray-<version>-linux-arm64.zip` | `bazecortray` |
-| `darwin-arm64` | `macos-latest` | `BazecorTray-<version>-darwin-arm64.zip` | `BazecorTray` |
-| `darwin-amd64` | `macos-latest` (cross-compiled) | `BazecorTray-<version>-darwin-amd64.zip` | `BazecorTray` |
-| `windows-amd64` | `windows-latest` | `BazecorTray-<version>-windows-amd64.zip` | `BazecorTray.exe` |
+| File | Built by | Content |
+| --- | --- | --- |
+| `BazecorTray-<version>-linux-amd64.zip`, `…-linux-arm64.zip` | `ubuntu-latest`, `ubuntu-24.04-arm` | Binary `bazecortray`, `Makefile`, systemd unit template, udev rule, desktop entry, icon |
+| `BazecorTray-<version>-linux-amd64.rpm`, `.deb`, and the same for `arm64` | same jobs, with [nfpm](https://nfpm.goreleaser.com/) and `packaging/linux/nfpm.yaml` | System-wide installation under `/usr`, see [Installation and operation](installation.md#linux) |
+| `BazecorTray-<version>-darwin-arm64.zip`, `…-darwin-amd64.zip` | `macos-latest` (`darwin-amd64` cross-compiled) | Binary `BazecorTray` |
+| `BazecorTray-<version>-macos-universal.pkg` | job `darwin-pkg` on `macos-latest` | Universal application bundle (`lipo` of both macOS binaries) and LaunchAgent, built with `pkgbuild` from `packaging/macos/` |
+| `BazecorTray-<version>-windows-amd64.zip` | `windows-latest` | Binary `BazecorTray.exe` |
+| `BazecorTray-<version>-windows-amd64-setup.exe` | same job, with Inno Setup and `packaging/windows/BazecorTray.iss` | Setup program for all users |
 
-Every archive also contains `LICENSE`, `NOTICE` and `README.MD`, as required by the Apache License 2.0 for redistribution. The Linux archives additionally contain `bazecortray.service` for the [Linux service](linux-service.md).
+Every archive and package also contains `LICENSE` and `NOTICE`, as required by the Apache License 2.0 for redistribution. Installers are not code-signed; see [Installation and operation](installation.md) for the resulting warnings.
 
 The Go version is read from `go.mod` (`go-version-file: go.mod`), so `go.mod` is the only place where it is maintained. `CGO_ENABLED` is set explicitly per target, because Go disables cgo when cross-compiling, which applies to `darwin-amd64` on the Apple silicon runner. The workflow does not create a macOS app bundle.
 

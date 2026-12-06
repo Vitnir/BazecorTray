@@ -9,34 +9,41 @@ BazecorTray is a system tray application for Windows, macOS and Linux that switc
 - Detect Dygma keyboards automatically by USB vendor ID. If the configured device path no longer exists, the keyboard is searched again at startup and on reconnect.
 - Show the connection state and the keyboard firmware version in the tray menu.
 - Test the connection from the command line with `--check`, which returns a usable exit code.
-- Run as a background service. The process does no polling and only uses CPU when a menu entry is clicked. On the reference Linux system, CPU time stayed at 40 ms after startup with about 20 MB of memory.
+- Install system-wide with one installer per platform and start automatically at every login. The process does no polling and only uses CPU when a menu entry is clicked. On the reference Linux system, CPU time stayed at 40 ms after startup with about 20 MB of memory.
 
 ## Requirements
 
 - A Dygma keyboard connected via USB.
-- A desktop environment with a system tray. On Linux the tray must support the StatusNotifierItem protocol (KDE Plasma does natively; GNOME requires the AppIndicator extension).
-- Read and write access to the keyboard's serial device. On Linux this usually means membership in the `dialout` group (Fedora, Debian, Ubuntu) or `uucp` group (Arch Linux).
+- A desktop environment with a system tray. On Linux the tray must support the StatusNotifierItem protocol (KDE Plasma does natively; GNOME requires the AppIndicator extension) and the session must activate `graphical-session.target`, which KDE Plasma and GNOME do.
+- Administrator rights for the installation. BazecorTray itself runs without elevated rights in the session of each user.
 - Only to build from source: Go 1.27.4 or newer, plus a C toolchain and the tray libraries on Linux and macOS. See [Building and releasing](docs/building.md).
 
-## Getting started
+## Installation
 
-1. Download the archive for your platform from the [latest release](https://github.com/Vitnir/BazecorTray/releases/latest) and extract it. Archives exist for Linux (`amd64`, `arm64`), macOS (`arm64`, `amd64`) and Windows (`amd64`). To build from source instead, see [Building and releasing](docs/building.md). On Linux, the binary needs the GTK 3 and libayatana-appindicator libraries at runtime; desktop distributions usually ship them.
+Every [release](https://github.com/Vitnir/BazecorTray/releases/latest) contains an installer for each platform. The installers install BazecorTray for all users of the computer and start it automatically at every login. The settings stay per user (see [Configuration](#configuration)).
 
-2. Verify that the keyboard is reachable:
+| Platform | File | Installation |
+| --- | --- | --- |
+| Fedora, openSUSE and other RPM-based distributions | `BazecorTray-<version>-linux-<arch>.rpm` | Open the file, or run `sudo dnf install ./BazecorTray-<version>-linux-amd64.rpm` |
+| Debian, Ubuntu and derivatives | `BazecorTray-<version>-linux-<arch>.deb` | Open the file, or run `sudo apt install ./BazecorTray-<version>-linux-amd64.deb` |
+| Windows 10 and 11 (x64) | `BazecorTray-<version>-windows-amd64-setup.exe` | Open the file and follow the setup |
+| macOS 12 or newer (Apple silicon and Intel) | `BazecorTray-<version>-macos-universal.pkg` | Open the file and follow the installer |
 
-   ```bash
-   ./bazecortray --check
-   ```
+`<arch>` is `amd64` or `arm64`. `checksums.txt` in the release lists the SHA-256 checksum of every file.
 
-   On success the command prints the device path and firmware version, for example `✓ /dev/ttyACM0 answers: v2.2.1`, and exits with code `0`. The Windows binary is built without a console window and prints nothing; use a source build without `-H windowsgui` for this check.
+The installers are not signed with a code signing certificate. On the first start, Windows SmartScreen shows "Windows protected your PC"; select *More info* and *Run anyway*. macOS blocks the package as coming from an unidentified developer; open it with right-click and *Open*, or allow it under *System Settings*, *Privacy & Security*.
 
-3. Start the tray application:
+What each installer sets up, how to verify the result and how to uninstall is described in [Installation and operation](docs/installation.md). Other Linux distributions can use the release archive `BazecorTray-<version>-linux-<arch>.zip`, which contains the binary and a `Makefile` for `sudo make install`.
 
-   ```bash
-   ./bazecortray
-   ```
+### First start
 
-To start BazecorTray automatically on Linux, install it as a systemd user service as described in the [Linux service runbook](docs/linux-service.md).
+BazecorTray detects a connected Dygma keyboard automatically and applies the default layer of the operating system profile. The first entry of the tray menu shows the firmware version once the keyboard answers, for example `v2.2.1`. To test the connection from a terminal on Linux or macOS:
+
+```bash
+bazecortray --check
+```
+
+On success the command prints the device path and firmware version, for example `✓ /dev/ttyACM0 answers: v2.2.1`, and exits with code `0`. On macOS the binary is `/Applications/BazecorTray.app/Contents/MacOS/BazecorTray`. The Windows build has no console window, so `--check` prints nothing there.
 
 ## Usage
 
@@ -99,7 +106,7 @@ If the configuration file is missing or a profile is not present, the defaults f
 ## Documentation
 
 - [Architecture](docs/architecture.md): components, startup sequence, port detection, serial protocol and error handling.
-- [Linux service runbook](docs/linux-service.md): installing, verifying, updating and removing the systemd user service.
+- [Installation and operation](docs/installation.md): what the installers set up on each platform, verification, updates, troubleshooting and removal.
 - [Building and releasing](docs/building.md): build dependencies per platform, macOS app bundle and the release workflow.
 - [Contributing](CONTRIBUTING.md): pull request process, review rules, documentation standard and policy on AI-generated contributions.
 
