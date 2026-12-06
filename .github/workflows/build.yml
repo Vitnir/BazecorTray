@@ -1,0 +1,76 @@
+name: Build
+
+# Reusable workflow: builds BazecorTray for all supported platforms and
+# uploads one ZIP archive per target as artifact "dist-<target>".
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Version embedded via -X main.appVersion and used in archive names
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: linux-amd64, runner: ubuntu-latest, goos: linux, goarch: amd64, bin: bazecortray }
+          - { target: linux-arm64, runner: ubuntu-24.04-arm, goos: linux, goarch: arm64, bin: bazecortray }
+          - { target: darwin-arm64, runner: macos-latest, goos: darwin, goarch: arm64, bin: BazecorTray }
+          - { target: darwin-amd64, runner: macos-latest, goos: darwin, goarch: amd64, bin: BazecorTray }
+          - { target: windows-amd64, runner: windows-latest, goos: windows, goarch: amd64, bin: BazecorTray.exe }
+    env:
+      GOOS: ${{ matrix.goos }}
+      GOARCH: ${{ matrix.goarch }}
+      # Linux and macOS need cgo for the tray libraries; Windows does not.
+      # Set explicitly because Go disables cgo when cross-compiling (darwin-amd64).
+      CGO_ENABLED: ${{ matrix.goos == 'windows' && '0' || '1' }}
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Install tray libraries
+        if: matrix.goos == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgtk-3-dev libayatana-appindicator3-dev
+
+      - name: Build
+        shell: bash
+        run: |
+          ldflags="-s -w -X main.appVersion=${VERSION}"
+          if [[ "$GOOS" == windows ]]; then ldflags="$ldflags -H windowsgui"; fi
+          name="BazecorTray-${VERSION}-${{ matrix.target }}"
+          mkdir -p "dist/${name}"
+          go build -trimpath -ldflags "$ldflags" -o "dist/${name}/${{ matrix.bin }}" .
+          cp LICENSE NOTICE README.MD "dist/${name}/"
+          if [[ "$GOOS" == linux ]]; then cp packaging/linux/bazecortray.service "dist/${name}/"; fi
+          echo "NAME=${name}" >> "$GITHUB_ENV"
+
+      - name: Create archive
+        shell: bash
+        working-directory: dist
+        run: |
+          if [[ "$GOOS" == windows ]]; then
+            7z a -tzip "${NAME}.zip" "${NAME}" > /dev/null
+          else
+            zip -qr "${NAME}.zip" "${NAME}"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.target }}
+          path: dist/*.zip
+          if-no-files-found: error
+          retention-days: 7
