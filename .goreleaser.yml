@@ -1,9 +1,7 @@
 project_name: BazecorTray
 
 builds:
-  - env:
-      - CGO_ENABLED=0
-    goos:
+  - goos:
       - windows
       - darwin
       - linux

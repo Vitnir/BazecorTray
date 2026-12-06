@@ -14,7 +14,7 @@ jobs:
     name: Linux (amd64)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
 
       - name: Install native deps for systray
         run: |
@@ -27,9 +27,9 @@ jobs:
             zip
 
       - name: Set up Go
-        uses: actions/setup-go@v4
+        uses: actions/setup-go@v5
         with:
-          go-version: '1.21'
+          go-version-file: go.mod
 
       - name: Build Linux
         run: |
@@ -53,12 +53,12 @@ jobs:
       # ensure cgo is enabled for enumerator & systray
       CGO_ENABLED: '1'
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
 
       - name: Set up Go
-        uses: actions/setup-go@v4
+        uses: actions/setup-go@v5
         with:
-          go-version: '1.21'
+          go-version-file: go.mod
 
       - name: Build macOS ${{ matrix.arch }}
         run: |
@@ -76,12 +76,12 @@ jobs:
     name: Windows (amd64)
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
 
       - name: Set up Go
-        uses: actions/setup-go@v4
+        uses: actions/setup-go@v5
         with:
-          go-version: '1.21'
+          go-version-file: go.mod
 
       - name: Install rsrc
         run: go install github.com/akavel/rsrc@latest

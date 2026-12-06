@@ -20,3 +20,10 @@ go.work.sum
 
 # env file
 .env
+
+# User configuration
+config.json
+
+# Build output
+/bazecortray
+/dist/
